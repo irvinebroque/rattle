@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Rattle · WebAssembly on Cloudflare Workers</title>
+    <link rel="stylesheet" href="/lab.css" />
+    <script type="module" src="/lab.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href="#scene" aria-label="Rattle home"
+          ><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+            <path d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2z" fill="#ff6227" />
+            <path d="M2 27l10 9H2z" fill="currentColor" /></svg
+          >Rattle<span>Wasm</span></a
+        >
+        <nav>
+          <a id="play" href="#scene">Playground</a><a id="proofs" href="#proof">Proofs</a
+          ><a id="results" href="#benchmarks">Benchmarks</a>
+        </nav>
+        <a class="github" href="https://github.com/irvinebroque/rattle" target="_blank" rel="noopener"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <noscript>Enable JavaScript for the playground, or POST bytes to /api/cat.</noscript>
+      <p id="failure" role="alert" hidden></p>
+      <section id="playground">
+        <div class="intro">
+          <div>
+            <h1>Rattle on Workers<span>.</span></h1>
+            <p>Run Rattle programs as WebAssembly on Cloudflare Workers.</p>
+          </div>
+          <span id="network" class="status">Connecting…</span>
+        </div>
+        <div class="tabs" aria-label="Program selector">
+          <a href="#scene"
+            ><svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <ellipse cx="12" cy="12" rx="4" ry="9" />
+              <path d="M3 12h18M5 7q7 3 14 0M5 17q7-3 14 0" /></svg
+            >Ray tracer</a
+          >
+          <a href="#adler32"
+            ><svg viewBox="0 0 24 24"><path d="M10 3 6 21m12-18-4 18M4 9h17M3 15h17" /></svg>Adler-32</a
+          >
+          <a href="#inflate"
+            ><svg viewBox="0 0 24 24">
+              <path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6M4 4l6 6m4 4 6 6m0-16-6 6m-4 4-6 6" /></svg
+            >zlib</a
+          >
+          <a href="#head"
+            ><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h11M4 20h7" /></svg>First line</a
+          >
+          <a href="#cat"
+            ><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-1h7" /></svg>Echo</a
+          >
+        </div>
+        <div class="workbench">
+          <section class="source">
+            <div class="bar">
+              <strong><i class="dot"></i><span id="file">scene.rt</span></strong
+              ><a id="view" target="_blank" rel="noopener">View source ↗</a>
+            </div>
+            <pre id="source" tabindex="0" aria-label="Rattle source code"></pre>
+            <div class="bar foot"><span>Rattle → Wasm</span><span id="size"></span></div>
+          </section>
+          <section class="terminal">
+            <div class="bar">
+              <strong id="output-title">Render</strong><span id="dimensions">160 × 100 · RGB</span>
+            </div>
+            <div id="picture">
+              <canvas
+                id="frame"
+                width="160"
+                height="100"
+                aria-label="Two reflective spheres on a checkered floor"
+              ></canvas>
+            </div>
+            <div id="console" hidden>
+              <label for="input">Input</label><textarea id="input" spellcheck="false"></textarea>
+              <div class="result-line">
+                <label for="output">Output</label><button id="copy">Copy</button>
+              </div>
+              <pre id="output" tabindex="0"></pre>
+            </div>
+            <div class="controls">
+              <label id="sun"
+                >Light position<input id="direction" type="range" min="0" max="255" value="36"
+              /></label>
+              <p id="hint" hidden></p>
+              <button id="run" class="primary" disabled>
+                <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 1l11 7-11 7Z" /></svg>Run<span
+                  >⌘ ↵</span
+                >
+              </button>
+            </div>
+            <div class="bar foot" aria-live="polite">
+              <strong id="state">Waiting for Worker</strong><span id="measurement"></span>
+            </div>
+          </section>
+        </div>
+        <div class="contract">
+          <div>
+            <h2 id="scope">What the proof covers</h2>
+            <p id="coverage"></p>
+          </div>
+          <a class="outline" href="#proof">Break a proof →</a>
+        </div>
+        <details>
+          <summary>Run with curl</summary>
+          <pre id="command"></pre>
+        </details>
+      </section>
+      <section id="proof" hidden>
+        <div class="intro">
+          <div>
+            <h1>Break a proof<span>.</span></h1>
+            <p>Change one constant in <code>cat</code>. Compare two real builds from the proof checker.</p>
+          </div>
+        </div>
+        <div class="experiment">
+          <div>
+            <h2>Where should <code>cat</code> write?</h2>
+            <p>
+              Its contract requires standard output. The file descriptor for stdout is 1. Descriptor 0 is
+              stdin.
+            </p>
+            <div class="switch">
+              <button id="correct" aria-pressed="true">1 · stdout</button
+              ><button id="broken" aria-pressed="false">0 · stdin</button>
+            </div>
+            <pre id="mutation"></pre>
+          </div>
+          <div class="source verdict" aria-live="polite">
+            <div class="bar"><strong>rattle theorem</strong><span>Recorded build</span></div>
+            <div>
+              <b id="verdict"></b>
+              <p id="explanation"></p>
+              <pre id="diagnostic"></pre>
+            </div>
+          </div>
+        </div>
+        <h2>Where verification ends</h2>
+        <p>
+          Rattle checks the program’s contracts against its intermediate representation (MIR). The Wasm
+          emitter reads that same MIR. The proof does not cover the emitter, the engine or the JavaScript
+          host. These builds use an unofficial compiler and cached library proofs.
+        </p>
+        <div class="pipeline">
+          <span>Rattle source</span><b>→</b><span class="checked">✓ Checked MIR</span><b>→</b
+          ><span>Wasm</span><b>→</b><span>Worker</span>
+        </div>
+        <h2>Compatibility &amp; build hashes</h2>
+        <p>
+          Five single-crate programs. Expand a row to inspect SHA-256 digests. The test suite compares
+          native Linux and Wasm output bytes and exit codes.
+        </p>
+        <div id="matrix"></div>
+        <p>
+          This target supports bounded stdin and stdout. No threads, files, sockets or arbitrary source
+          uploads. The renderer uses one thread; it does not run Anthropic’s multi-threaded renderer.
+        </p>
+      </section>
+      <section id="benchmarks" hidden>
+        <div class="intro">
+          <div>
+            <h1>One checksum, three runtimes<span>.</span></h1>
+            <p>Same 64 KiB payload. Same Worker. Compare the cost of one Adler-32 checksum per request.</p>
+          </div>
+        </div>
+        <div id="numbers"></div>
+        <h2>Check the result yourself</h2>
+        <p>
+          Send the same bytes to all three implementations. These times include your network round trip.
+          They do not measure CPU time.
+        </p>
+        <button id="race" class="primary">Run comparison →</button>
+        <pre id="race-output" aria-live="polite"></pre>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span
+        >Experimental Wasm target · Fork of
+        <a href="https://github.com/anthropics/rattle">Anthropic’s Rattle</a></span
+      ><a href="https://github.com/irvinebroque/rattle/tree/main/rattle/examples/cloudflare_workers"
+        >Build it yourself ↗</a
+      >
+    </footer>
+  </body>
+</html>

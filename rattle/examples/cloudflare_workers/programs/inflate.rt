@@ -1,0 +1,23 @@
+#![total]
+
+mod adler32;
+mod bits;
+mod deflate;
+mod huffman;
+mod parser;
+mod tables;
+mod zlib;
+
+#[partial]
+#[unconfined]
+fn main() -> u8 {
+    let mut input = Vec::new();
+    let mut block = [0; 4096];
+    loop {
+        let Ok(size) = std::io::read(0, &mut block) else { return 1 };
+        if size == 0 { break; }
+        input.extend_from_slice(&block[..size]);
+    }
+    let Some(output) = zlib::decode(&input) else { return 2 };
+    if std::io::write_all(1, &output).is_ok() { 0 } else { 1 }
+}

@@ -1,0 +1,72 @@
+#![dialect(Rust)]
+
+type Vector = (f64, f64, f64);
+
+fn offset(origin: Vector, ray: Vector, distance: f64) -> Vector {
+    (origin.0 + ray.0 * distance, origin.1 + ray.1 * distance, origin.2 + ray.2 * distance)
+}
+
+fn dot(left: Vector, right: Vector) -> f64 {
+    left.0 * right.0 + left.1 * right.1 + left.2 * right.2
+}
+
+fn unit(direction: Vector) -> Vector {
+    offset((0.0, 0.0, 0.0), direction, 1.0 / dot(direction, direction).sqrt())
+}
+
+fn sphere(origin: Vector, ray: Vector, center: Vector, radius: f64) -> f64 {
+    let delta = offset(center, origin, -1.0);
+    let along = dot(ray, delta);
+    let discriminant = along * along + radius * radius - dot(delta, delta);
+    if discriminant <= 0.0 { return 1000.0; }
+    let hit = along - discriminant.sqrt();
+    if hit > 0.001 { hit } else { 1000.0 }
+}
+
+fn trace(origin: Vector, ray: Vector, sun: Vector, bounce: bool) -> Vector {
+    let orange = (-0.61, 0.95, 3.2);
+    let blue = (0.83, 0.54, 2.5);
+    let first = sphere(origin, ray, orange, 0.95);
+    let second = sphere(origin, ray, blue, 0.54);
+    let ground = if ray.1 < -0.001 { -origin.1 / ray.1 } else { 1000.0 };
+    let distance = first.min(second).min(ground);
+    if distance > 50.0 {
+        return offset((247.0, 228.0, 190.0), (-430.0, -295.0, -80.0), ray.1.clamp(0.0, 0.5));
+    }
+    let hit = offset(origin, ray, distance);
+    let (normal, pigment, mirror) = if distance == ground {
+        let tile = ((hit.0.floor() as i32) ^ (hit.2.floor() as i32)) & 1;
+        let color = if tile == 0 { (247.0, 231.0, 197.0) } else { (82.0, 100.0, 125.0) };
+        ((0.0, 1.0, 0.0), color, 0.12)
+    } else if distance == first {
+        (unit(offset(hit, orange, -1.0)), (255.0, 78.0, 12.0), 0.20)
+    } else {
+        (unit(offset(hit, blue, -1.0)), (30.0, 83.0, 178.0), 0.52)
+    };
+    let shadow = sphere(hit, sun, orange, 0.95) < 50.0 || sphere(hit, sun, blue, 0.54) < 50.0;
+    let light = if shadow { 0.28 } else { 0.28 + 0.78 * dot(normal, sun).max(0.0) };
+    let reflected = offset(ray, normal, -2.0 * dot(ray, normal));
+    let shine = if shadow { 0.0 } else { dot(reflected, sun).max(0.0).powi(48) * 240.0 };
+    let color = offset((shine, shine, shine), pigment, light);
+    if !bounce { return color; }
+    let other = trace(offset(hit, normal, 0.002), reflected, sun, false);
+    offset(color, offset(other, color, -1.0), mirror)
+}
+
+fn main() -> u8 {
+    let mut slider = [110u8];
+    if std::io::read(0, &mut slider).is_err() { return 1; }
+    let sun = unit((slider[0] as f64 / 70.0 - 1.8, 1.0, -0.65));
+    let mut row = [0u8; 160 * 3];
+    for vertical in 0..100 {
+        for column in 0..160 {
+            let ray = unit((column as f64 - 79.5, 25.0 - vertical as f64, 124.0));
+            let color = trace((0.0, 1.55, -0.45), ray, sun, true);
+            row[3 * column] = color.0 as u8;
+            row[3 * column + 1] = color.1 as u8;
+            row[3 * column + 2] = color.2 as u8;
+        }
+        if std::io::write_all(1, &row).is_err() { return 1; }
+    }
+    0
+}

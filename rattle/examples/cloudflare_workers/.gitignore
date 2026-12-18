@@ -1,5 +1,7 @@
 .cloudflare/
 .tools/
 build/*.mir
+build/*.native
+.env*
 node_modules/
 dist/

@@ -1,0 +1,33 @@
+{
+  "programs": {
+    "cat": {
+      "bytes": 3716,
+      "sha256": "811b28a533634708a345a538395d650a285751194c17802d9dee27aaf764f010",
+      "mir": "9c456d1d06535390040858914a743edf8331d23e9f8255c1f087f05f0d24e40f"
+    },
+    "head": {
+      "bytes": 195319,
+      "sha256": "a03e5dcf91ee5864751895b7559e0a418de5b53dbba9450d21a0fc62efdde0dc",
+      "mir": "f6ad5f7b52beaaf2b19e4a8c85411ac031ae4ebb6ba0924d349d84e663f67e71"
+    },
+    "adler32": {
+      "bytes": 11699,
+      "sha256": "f69b93c3b171892fae78e96729d633ad425b8404c012749dec1667a578bd8817",
+      "mir": "8468a61aa1c847be1182e80e5b97610c7f22efe63388868ae5bb870602774907"
+    },
+    "inflate": {
+      "bytes": 229785,
+      "sha256": "486a6d2d3990013d3c91ea0cb19ec44ed4e4f0f3e32c2a2da279ab96c763dc90",
+      "mir": "737a15b6991681740acd4281ad04eefa879445a350a6cb075623ab64c1e356e8"
+    },
+    "scene": {
+      "bytes": 160028,
+      "sha256": "c7a82fd89c0712f4863d99bfd17a1ce4290f83a424a28316190b141676640737",
+      "mir": "ff7695229eedcb9562a48cdd397716d35e235971ec39e86f28344c9289cf73ee"
+    }
+  },
+  "diagnostics": [
+    "error: as printed, the two types differ only where one has `OwnStep (Writes 0 known.loop-bytes.bytes.now known.loop-bytes.io) (a_step now.before now.session now.call) → OwnStep Copying (a_step now.before now.session now.call)`",
+    "(expected), right after `(now : Step) →`, and the other has `OwnStep {0} (λ x. Writes 1 known.loop-bytes.bytes.now (?0 this_target known x) (?1 this_target known x)) it → OwnStep {0} (λ x. Copying (?1 this_target known x)) it`"
+  ]
+}

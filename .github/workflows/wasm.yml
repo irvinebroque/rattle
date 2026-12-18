@@ -1,0 +1,39 @@
+name: Rattle Wasm
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rattle/examples/cloudflare_workers
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Install Rust Wasm target
+        run: rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown --no-self-update
+      - name: Check negative proof, rebuild and compare with native Linux
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: npm run wasm
+      - name: Check reproducibility against the committed build
+        run: git diff --exit-code -- build
+      - name: Run workerd HTTP tests
+        run: npm test
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Exercise desktop and mobile playgrounds
+        run: npm run browser
+      - name: Check deployment package without uploading
+        run: npx cf deploy --prebuilt --dry-run

@@ -1,0 +1,34 @@
+{
+  "module": "f69b93c3b171892fae78e96729d633ad425b8404c012749dec1667a578bd8817",
+  "date": "2026-12-18",
+  "version": "dcd8f45d-f5da-42ac-b098-11aaed9f16cc",
+  "region": "SFO",
+  "count": 40,
+  "warmup": 3,
+  "rows": {
+    "rattle": {
+      "cpu50": 4,
+      "cpu95": 6,
+      "p50": 54.6,
+      "p95": 62.5,
+      "memory": 1179648,
+      "size": 11699
+    },
+    "rust": {
+      "cpu50": 1,
+      "cpu95": 4,
+      "p50": 53.1,
+      "p95": 68.2,
+      "memory": 1179648,
+      "size": 508
+    },
+    "js": {
+      "cpu50": 3,
+      "cpu95": 4,
+      "p50": 54,
+      "p95": 70,
+      "memory": null,
+      "size": 195
+    }
+  }
+}

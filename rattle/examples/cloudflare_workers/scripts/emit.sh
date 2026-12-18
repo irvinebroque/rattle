@@ -24,6 +24,3 @@ cd "$sources"
   layout=backend/abi/layout/src/lib.rt,core,std,limits,base,stack,mir,goal_lemmas,std_lemmas \
   rattle_wasm=/project/.tools/wasm-src/src/lib.rs,core,std,base,limits,mir,layout \
   emit=/project/scripts/emit.rs,core,std,base,limits,encoding,mir,object,rattle_wasm
-
-cd /tmp
-/tmp/emit

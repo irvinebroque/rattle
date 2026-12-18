@@ -1,0 +1,26 @@
+#![total]
+
+mod adler32;
+
+#[partial]
+#[unconfined]
+fn main() -> u8 {
+    let mut input = [0u8; 65536];
+    let mut used = 0;
+    while used < input.len() {
+        let Ok(size) = std::io::read(0, &mut input[used..]) else { return 1 };
+        if size == 0 { break; }
+        used += size;
+    }
+    if used == input.len() {
+        let Ok(0) = std::io::read(0, &mut [0; 1]) else { return 1 };
+    }
+    let checksum = adler32::adler32(&input[..used]).to_be_bytes();
+    let mut sent = 0;
+    while sent < checksum.len() {
+        let Ok(size) = std::io::write(1, &checksum[sent..]) else { return 1 };
+        if size == 0 { return 1; }
+        sent += size;
+    }
+    0
+}

@@ -11,9 +11,9 @@ type Unit = (Items<PackedFunction>, Items<PackedDeclaration>);
 type VerdictMir = ((CompilationConfig, ItemId), (IdVec<(), Unit>, Rope));
 
 fn main() -> Result<(), String> {
-    let bytes = fs::read("cat.mir").map_err(|_| String::from("Missing cat.mir; run the proof step first."))?;
+    let bytes = fs::read("program.mir").map_err(|_| String::from("Missing program.mir; run the proof step first."))?;
     let Ok(((limits, main), (units, _))) = encoding::from_bytes::<VerdictMir>(&bytes) else {
-        return Err(String::from("Cannot decode cat.mir; rebuild with the pinned Rattle version."));
+        return Err(String::from("Cannot decode program.mir; rebuild with the pinned Rattle version."));
     };
     let mut program = Program::new(limits);
     for (functions, declarations) in units.into_vec() {
@@ -30,6 +30,6 @@ fn main() -> Result<(), String> {
     if !compiler.unsupported.is_empty() {
         return Err(String::from("The backend would emit traps. Remove the unsupported operations listed above."));
     }
-    fs::write("cat.wasm", module.wasm.as_slice())
-        .map_err(|_| String::from("Cannot write cat.wasm; check the output directory permissions."))
+    fs::write("program.wasm", module.wasm.as_slice())
+        .map_err(|_| String::from("Cannot write program.wasm; check the output directory permissions."))
 }

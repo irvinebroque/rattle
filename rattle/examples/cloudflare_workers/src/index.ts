@@ -1,76 +1,140 @@
 import cat from "../build/cat.wasm";
+import head from "../build/head.wasm";
+import adler32 from "../build/adler32.wasm";
+import inflate from "../build/inflate.wasm";
+import scene from "../build/scene.wasm";
+import rust from "../build/rust.wasm";
+import { checksum } from "./baseline.js";
+import { OutputLimit, run } from "./runtime";
+import { catalog } from "./catalog";
+import page from "./web/index.html?raw";
+import styles from "./web/style.css?raw";
+import script from "./web/app.js?raw";
 
-const maxBytes = 64 * 1024;
+const maxBytes = 65536;
+const programs = { cat, head, adler32, inflate, scene };
+type Program = keyof typeof programs;
+const pages = new Map([
+  ["/", [page, "text/html"]],
+  ["/lab.css", [styles, "text/css"]],
+  ["/lab.js", [script, "text/javascript"]],
+  ["/api/build", [JSON.stringify(catalog), "application/json"]],
+]);
 
-function runCat(input: Uint8Array) {
-  const output = new Uint8Array(input.length);
-  let cursor = 0;
-  let written = 0;
-  let writes = 0;
-  let memory: WebAssembly.Memory;
-
-  const instance = new WebAssembly.Instance(cat, {
-    sys: {
-      read(fd: bigint, pointer: bigint, size: bigint) {
-        if (fd !== 0n) return -9n;
-        const chunk = input.subarray(cursor, cursor + Number(size));
-        new Uint8Array(memory.buffer, Number(pointer), chunk.length).set(chunk);
-        cursor += chunk.length;
-        return BigInt(chunk.length);
-      },
-      write(fd: bigint, pointer: bigint, size: bigint) {
-        if (fd !== 1n) return -9n;
-        const chunk = new Uint8Array(memory.buffer, Number(pointer), Number(size));
-        output.set(chunk, written);
-        written += chunk.length;
-        writes++;
-        return size;
-      },
-    },
-    rattle: {
-      abort(kind: number) {
-        throw new Error(`Rattle aborted with code ${kind}. Check the Wasm runtime limits.`);
-      },
-      trap() {
-        throw new Error("Rattle reached an unsupported operation. Check the emitter report.");
-      },
-      remainder: (left: number, right: number) => left % right,
+function asset([body, type]: string[], method: string) {
+  return new Response(method === "HEAD" ? null : body, {
+    headers: {
+      "Content-Type": `${type}; charset=utf-8`,
+      "Content-Security-Policy":
+        "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+      "Cache-Control": "no-cache",
+      "X-Content-Type-Options": "nosniff",
     },
   });
+}
 
-  memory = instance.exports.memory as WebAssembly.Memory;
-  const status = (instance.exports._start as () => number)();
-  if (status !== 0 || written !== input.length || cursor !== input.length) {
-    throw new Error(`cat exited ${status} after reading ${cursor} and writing ${written} of ${input.length} bytes. Check the Wasm host.`);
+async function readInput(request: Request, limit: number) {
+  const length = Number(request.headers.get("Content-Length"));
+  if (length > limit) return null;
+  const buffer = new Uint8Array(limit);
+  let used = 0;
+  if (request.body) {
+    for await (const chunk of request.body) {
+      if (used + chunk.length > limit) return null;
+      buffer.set(chunk, used);
+      used += chunk.length;
+    }
+  }
+  return buffer.subarray(0, used);
+}
+
+function reference(engine: string, input: Uint8Array) {
+  let value: number;
+  let memory = 0;
+  if (engine === "rust") {
+    const exports = new WebAssembly.Instance(rust).exports;
+    const heap = (exports.memory as WebAssembly.Memory).buffer;
+    new Uint8Array(heap, (exports.input as () => number)(), input.length).set(input);
+    value = (exports.checksum as (size: number) => number)(input.length);
+    memory = heap.byteLength;
+  } else {
+    value = checksum(input);
+  }
+  const output = new Uint8Array(4);
+  new DataView(output.buffer).setUint32(0, value);
+  return { status: 0, read: input.length, output, memory, writes: 0 };
+}
+
+function execute(name: Program, engine: string, input: Uint8Array) {
+  const capacity = { cat: input.length, head: input.length, adler32: 4, inflate: maxBytes, scene: 48000 }[
+    name
+  ];
+  const result = engine === "rattle" ? run(programs[name], input, capacity) : reference(engine, input);
+  const { status, output, writes, read, memory } = result;
+  if (name === "inflate" && status === 2) {
+    return new Response("Invalid zlib stream. Send a complete RFC 1950 stream with its checksum.\n", {
+      status: 422,
+    });
+  }
+  if (
+    status !== 0 ||
+    (name !== "head" && read !== input.length) ||
+    (name !== "head" && name !== "inflate" && output.length !== capacity)
+  ) {
+    throw new Error(
+      `${name}: exit ${status}, read ${read}/${input.length}, wrote ${output.length}/${capacity}`,
+    );
   }
   return new Response(output, {
     headers: {
       "Content-Type": "application/octet-stream",
+      "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "X-Rattle-Writes": String(writes),
+      "X-Engine": engine,
+      ...(engine !== "js" && { "X-Wasm-Memory": String(memory) }),
+      ...(engine === "rattle" && { "X-Rattle-Writes": String(writes), "X-Rattle-Program": name }),
     },
   });
 }
 
 export default {
   async fetch(request) {
+    const path = new URL(request.url).pathname;
+    const entry = pages.get(path);
+    if (entry && (request.method === "GET" || request.method === "HEAD"))
+      return asset(entry, request.method);
+    const route = /^\/api\/(cat|head|scene|inflate|adler32)(?:\/(js|rust|rattle))?$/.exec(path);
+    if (path !== "/" && (!route || (route[2] && route[1] !== "adler32"))) {
+      if (entry)
+        return new Response("Use GET to read this resource.\n", {
+          status: 405,
+          headers: { Allow: "GET, HEAD" },
+        });
+      return new Response("Unknown program. Open / to see the available programs.\n", { status: 404 });
+    }
     if (request.method !== "POST") {
-      return new Response("Send a POST with up to 65,536 bytes to echo through Rattle.\n", {
+      return new Response("Send a POST with the program input.\n", {
         status: 405,
         headers: { Allow: "POST" },
       });
     }
-    const buffer = new Uint8Array(maxBytes);
-    let length = 0;
-    if (request.body) {
-      for await (const chunk of request.body) {
-        if (length + chunk.length > maxBytes) {
-          return new Response("The request exceeds 65,536 bytes. Send a smaller body.\n", { status: 413 });
-        }
-        buffer.set(chunk, length);
-        length += chunk.length;
-      }
+    const name = (route?.[1] ?? "cat") as Program;
+    const limit = name === "inflate" ? 256 : name === "scene" ? 1 : maxBytes;
+    try {
+      const input = await readInput(request, limit);
+      if (!input)
+        return new Response(
+          `Input exceeds ${limit.toLocaleString("en-US")} bytes. Send a smaller body.\n`,
+          { status: 413 },
+        );
+      return execute(name, route?.[2] ?? "rattle", input);
+    } catch (error) {
+      if (error instanceof OutputLimit)
+        return new Response("Output exceeds 65,536 bytes. Compress a smaller payload.\n", { status: 413 });
+      console.error({ program: name, error: error instanceof Error ? error.message : "Unknown failure" });
+      return new Response("The program failed. Retry with a smaller input or report the CF-Ray ID.\n", {
+        status: 500,
+      });
     }
-    return runCat(buffer.subarray(0, length));
   },
 } satisfies ExportedHandler;

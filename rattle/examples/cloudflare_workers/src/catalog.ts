@@ -1,0 +1,9 @@
+import build from "../build/evidence.json";
+import cat from "../../../tests/programs/cat/src/main.rt?raw";
+import head from "../../../tests/programs/head/src/main.rt?raw";
+import adler32 from "../../zlib/format/src/adler32.rt?raw";
+import inflate from "../../zlib/format/src/zlib.rt?raw";
+import scene from "../programs/scene.rt?raw";
+import benchmarks from "../benchmarks.json";
+
+export const catalog = { ...build, source: { cat, head, adler32, inflate, scene }, benchmarks };

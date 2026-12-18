@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() {
+  echo 'Usage: rattle build --target wasm32 [--native] [--out-dir DIR] CRATE_OR_FILE ...'
+  echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
+}
+if [[ ${1:-} == --help ]]; then usage; exit 0; fi
+if [[ ${1:-} != build || ${2:-} != --target || ${3:-} != wasm32 ]]; then usage >&2; exit 2; fi
+shift 3
+native=0
+out=$PWD
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --native) native=1; shift ;;
+    --out-dir) out=${2:?Missing output directory}; shift 2 ;;
+    -*) usage >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+if [[ $# -eq 0 ]]; then usage >&2; exit 2; fi
+rattle=$(cd "$(dirname "$0")/../rattle" && pwd)
+worker=$rattle/examples/cloudflare_workers
+mkdir -p "$worker/.tools" "$out"
+out=$(cd "$out" && pwd)
+stage=$(mktemp -d "$worker/.tools/build.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage"/{sdk,wasm-src,out,crates}
+names=()
+for input in "$@"; do
+  if [[ -f $input && $input == *.rt ]]; then
+    name=$(basename "$input" .rt | tr - _)
+    if [[ $input == */src/main.rt ]]; then input=${input%/src/main.rt}; fi
+  elif [[ ! -f $input/src/main.rt ]]; then
+    echo "No Rattle entry point at $input. Supply a .rt file or a crate with src/main.rt." >&2
+    exit 2
+  fi
+  if [[ -d $input ]]; then name=$(basename "$(cd "$input" && pwd)" | tr - _); fi
+  if [[ ! $name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ || -d $stage/crates/$name ]]; then
+    echo "Invalid or repeated crate name: $name. Use distinct Rattle identifiers." >&2
+    exit 2
+  fi
+  target=$stage/crates/$name
+  mkdir -p "$target"
+  if [[ -d $input ]]; then
+    for part in src specs proofs; do
+      if [[ -d $input/$part ]]; then cp -R "$input/$part" "$target/"; fi
+    done
+  else
+    mkdir "$target/src"
+    cp "$input" "$target/src/main.rt"
+  fi
+  names+=("$name")
+done
+cd "$worker"
+
+fetch() {
+  local file=.tools/$1 url=$2 digest=$3
+  if [[ ! -f $file ]]; then
+    curl --fail --location --retry 2 --output "$stage/$1" "$url"
+    echo "$digest  $stage/$1" | shasum -a 256 -c -
+    mv "$stage/$1" "$file"
+  fi
+  if ! echo "$digest  $file" | shasum -a 256 -c -; then
+    echo "The checksum for $file differs from the pinned release. Check the upstream source before replacing the cached file." >&2
+    exit 1
+  fi
+}
+
+fetch compiler.tar.zst \
+  https://github.com/mikamika06/rattleup/releases/download/rattle-3237c1496/rattle-x86_64-linux.tar.zst \
+  71fce15c5c67b74e81a5236d9e5d1a3018adb6ad7244cd82bafa6cd810b3d78f
+fetch wasm-src.tgz \
+  https://codeload.github.com/mikamika06/rattle-wasm/legacy.tar.gz/fda055a59168e31fc217a5ccb04dc79df0d388e4 \
+  341b374d5ab6f93563484ac97cffb01e6385b1775a385c7d7f7bbdb7dd7c866e
+
+zstd -dc .tools/compiler.tar.zst | tar -xf - -C "$stage/sdk" --strip-components=1 \
+  rattle-x86_64-linux/{bin/rattle,lib,toolchain}
+tar -xzf .tools/wasm-src.tgz -C "$stage/wasm-src" --strip-components=1 \
+  mikamika06-rattle-wasm-fda055a/src
+
+bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"
+for name in "${names[@]}"; do
+  mv "$stage/out/$name.mir" "$stage/out/$name.wasm" "$out/"
+  if [[ $native == 1 ]]; then mv "$stage/out/$name.native" "$out/"; fi
+  shasum -a 256 "$out/$name.mir" "$out/$name.wasm"
+done
