@@ -25,7 +25,26 @@ Expect `200 OK`, `X-Rattle-Writes: 1`, and `Hello from Rattle`. Try 4,097 bytes 
 head -c 4097 /dev/zero | curl -sS -D - -o /dev/null --data-binary @- http://127.0.0.1:8787/
 ```
 
-`npm test` builds the Worker with `cf`, checks TypeScript and sends 20 requests to the local Workers runtime. The tests cover binary data, buffer boundaries, concurrent requests, an oversized stream and GET. Run `npx cf deploy --prebuilt --dry-run` after the build to check the bundle without uploading it.
+`npm test` builds the Worker with `cf`, checks TypeScript and sends 22 requests to the local Workers runtime. The tests check exact bytes and write counts, concurrent requests, streamed and fixed-length uploads at and above the size limit, and GET.
+
+## Deploy and verify
+
+Run `npm test` first. Check the target account and Worker name before you deploy the bundle you tested:
+
+```sh
+npx cf auth whoami
+npx cf deploy --prebuilt --dry-run
+npx cf deploy --prebuilt
+npx cf observability tail --worker rattle-wasm-echo
+```
+
+In another terminal, set `RATTLE_WORKER_URL` to the URL that `cf deploy` printed. Run the same checks over HTTPS:
+
+```sh
+RATTLE_WORKER_URL=https://rattle-wasm-echo.YOUR-SUBDOMAIN.workers.dev node --test test/worker.test.mjs
+```
+
+Expect 19 successful POSTs, two `413` responses for oversized bodies and one `405` for GET. The live tail may show only a sample. The Worker enables invocation logs and redacts query strings. It never logs request bodies.
 
 ## Rebuild from Rattle
 
