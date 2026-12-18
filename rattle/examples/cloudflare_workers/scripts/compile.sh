@@ -11,7 +11,10 @@ prove() {
   local -a args=()
   while IFS= read -r line; do
     case "$line" in
-      @ROOT@) args+=("$program/src/main.rt") ;;
+      @ROOT@)
+        if [[ -f $program/src/main.rt ]]; then args+=("$program/src/main.rt")
+        else args+=("$program/src/main.rs"); fi
+        ;;
       @EXTRA@)
         for kind in specs proofs; do
           [[ -d $program/$kind ]] || continue
@@ -34,9 +37,11 @@ prove() {
 }
 
 for name in "$@"; do
-  program=/project/.tools/crates/$name
-  mkdir -p "/tmp/$name"
-  cd "/tmp/$name"
+  program=${MATRIX_CRATE:-/project/.tools/crates/$name}
+  if [[ -z ${MATRIX_CRATE:-} ]]; then
+    mkdir -p "/tmp/$name"
+    cd "/tmp/$name"
+  fi
   output=$PWD/program
   prove bodies
   prove theorem
@@ -49,6 +54,7 @@ for name in "$@"; do
   /tmp/emit
   if [[ $native == 1 ]]; then
     prove verdict
+    if [[ -n ${MATRIX_CRATE:-} ]]; then continue; fi
     cp program.verdict "/out/$name.native"
   fi
   cp program.mir "/out/$name.mir"

@@ -8,6 +8,21 @@ permissions:
   contents: read
 
 jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compare checked upstream programs with x86-64 Linux
+        run: bin/rattle matrix
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: upstream-compatibility
+          path: rattle/examples/cloudflare_workers/build/compatibility.json
+          if-no-files-found: error
+
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

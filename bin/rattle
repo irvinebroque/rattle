@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-  echo 'Usage: rattle build --target wasm32 [--native] [--out-dir DIR] CRATE_OR_FILE ...'
+  echo 'Usage: rattle build --target wasm32 [--native] [--memory-mib N] [--out-dir DIR] CRATE_OR_FILE ...'
   echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
+  echo 'Use rattle matrix to compare the upstream program suites with Linux.'
 }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
-if [[ ${1:-} != build || ${2:-} != --target || ${3:-} != wasm32 ]]; then usage >&2; exit 2; fi
-shift 3
+matrix=0
+if [[ ${1:-} == matrix && $# == 1 ]]; then matrix=1; shift
+elif [[ ${1:-} == build && ${2:-} == --target && ${3:-} == wasm32 ]]; then shift 3
+else usage >&2; exit 2; fi
 native=0
+memory=0
 out=$PWD
 while [[ $# -gt 0 ]]; do
   case $1 in
     --native) native=1; shift ;;
+    --memory-mib) memory=${2:?Missing memory limit}; shift 2 ;;
     --out-dir) out=${2:?Missing output directory}; shift 2 ;;
     -*) usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
-if [[ $# -eq 0 ]]; then usage >&2; exit 2; fi
+if [[ $# -eq 0 && $matrix == 0 ]]; then usage >&2; exit 2; fi
 rattle=$(cd "$(dirname "$0")/../rattle" && pwd)
 worker=$rattle/examples/cloudflare_workers
 mkdir -p "$worker/.tools" "$out"
@@ -25,6 +30,11 @@ out=$(cd "$out" && pwd)
 stage=$(mktemp -d "$worker/.tools/build.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage"/{sdk,wasm-src,out,crates}
+if [[ ! $memory =~ ^[0-9]{1,4}$ ]] || (( 10#$memory > 4096 )); then
+  echo 'Use a Wasm memory maximum between 1 and 4096 MiB, or 0 for the default.' >&2
+  exit 2
+fi
+if (( 10#$memory > 0 )); then printf '%d' "$((10#$memory * 16))" > "$stage/pages"; fi
 names=()
 for input in "$@"; do
   if [[ -f $input && $input == *.rt ]]; then
@@ -78,6 +88,11 @@ zstd -dc .tools/compiler.tar.zst | tar -xf - -C "$stage/sdk" --strip-components=
 tar -xzf .tools/wasm-src.tgz -C "$stage/wasm-src" --strip-components=1 \
   mikamika06-rattle-wasm-fda055a/src
 
+if [[ $matrix == 1 ]]; then
+  bash scripts/container.sh "$stage" -c 'node /project/scripts/matrix.mjs'
+  mv "$stage/out/compatibility.json" build/
+  exit 0
+fi
 bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"
 for name in "${names[@]}"; do
   mv "$stage/out/$name.mir" "$stage/out/$name.wasm" "$out/"

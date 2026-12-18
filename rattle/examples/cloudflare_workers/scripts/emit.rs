@@ -25,7 +25,15 @@ fn main() -> Result<(), String> {
         }
     }
     let mut compiler = Compiler::new(&program, Options::new());
-    let module = compiler.build(main)?;
+    let mut module = compiler.build(main)?;
+    if let Ok(limit) = fs::read_to_string("/project/.tools/pages") {
+        let pages = limit.parse::<u32>().map_err(|_| String::from("Invalid page limit."))?;
+        if pages < compiler.module.memory_pages {
+            return Err(String::from("Initial memory exceeds the cap. Increase --memory-mib."));
+        }
+        compiler.module.memory_max_pages = pages;
+        module.wasm = compiler.module.finish(compiler.import_count);
+    }
     eprintln!("{}", rattle_wasm::report::summary(&compiler, &module));
     if !compiler.unsupported.is_empty() {
         return Err(String::from("The backend would emit traps. Remove the unsupported operations listed above."));

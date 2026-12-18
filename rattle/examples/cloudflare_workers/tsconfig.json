@@ -5,10 +5,12 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "lib": ["ES2024"],
-    "types": []
+    "types": ["node"]
   },
   "include": ["src", "cloudflare.config.ts", ".cloudflare/types"]
 }
