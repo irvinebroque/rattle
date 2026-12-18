@@ -1,0 +1,17 @@
+{
+  "name": "rattle-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "bash scripts/build.sh",
+    "dev": "cf dev",
+    "build": "cf build",
+    "test": "cf build && tsc --noEmit && node --test test/worker.test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
+    "cf": "1.2.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

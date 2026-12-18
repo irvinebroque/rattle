@@ -1,5 +1,7 @@
 # Rattle
 
+**In this fork:** [Run Rattle on Cloudflare Workers](rattle/examples/cloudflare_workers/README.md). This example takes `cat` from `rattle verdict --mir` to WebAssembly. The proof covers the MIR, not the Wasm translation or the Worker.
+
 Research preview. Not maintained and not accepting contributions.
 
 > [!WARNING]

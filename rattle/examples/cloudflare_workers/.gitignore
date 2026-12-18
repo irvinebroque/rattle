@@ -1,0 +1,5 @@
+.cloudflare/
+.tools/
+build/*.mir
+node_modules/
+dist/
