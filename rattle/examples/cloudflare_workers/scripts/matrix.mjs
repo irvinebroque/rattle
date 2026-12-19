@@ -1,10 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
+import { planCrates } from "./crates.mjs";
 import { missing, runFiles } from "./platform.mjs";
 import { checkSocket } from "./socket.mjs";
 import { fingerprint, seed, snapshot } from "./fixture.mjs";
 
+const libraries = new Set();
+const sdk = Object.fromEntries(readFileSync("/project/.tools/sdk/toolchain/steps/layout", "utf8")
+  .trim().split("\n").map(line => line.split("=")));
 const fixtures = process.env.WORKER_FIXTURES === "1" ? [] : null;
 
 if (process.argv[2] === "execute") {
@@ -50,21 +54,41 @@ if (process.argv[2] === "execute") {
   if (fixtures) writeFileSync("/out/suite/fixtures.json", JSON.stringify(fixtures, null, 2) + "\n");
 }
 
+function doubles(...values) {
+  const bytes = Buffer.alloc(8 * values.length);
+  values.forEach((value, i) => bytes.writeDoubleLE(value, 8 * i));
+  return bytes;
+}
+
 function probe(dir, cwd) {
   const name = basename(dir);
   const build = existsSync(`${dir}/BUILD.bazel`) ? readFileSync(`${dir}/BUILD.bazel`, "utf8") : "";
   const blocked = (detail) => ({ result: "excluded", detail });
-  if (/deps\s*=\s*\[[^\]]*"(?:\/\/tests\/|:)/.test(build)) {
-    return blocked("Additional Bazel targets");
-  }
-  if (dir.includes("/linux/") || name === "endless") return blocked("OS-specific or nonterminating fixture");
+  if (dir.includes("/linux/")) return blocked("Linux-specific fixture");
+  if (name === "endless") return blocked("Spawns a nonterminating thread");
+  const { crates, excluded } = planCrates(dir, build, "/rattle", sdk);
+  if (excluded) return blocked(excluded);
   const fixture = (key) => build.match(new RegExp(`^\\s*${key} = "([^"]+)"`, "m"))?.[1];
   const input = fixture("input");
-  if (input && !existsSync(`${dir}/${input}`)) return blocked("Generated input fixture");
-  const compile = spawnSync("bash", ["/project/scripts/compile.sh", "1", name], {
-    cwd, timeout: 120000, killSignal: "SIGKILL", env: { ...process.env, MATRIX_CRATE: dir },
-  });
-  if (compile.status !== 0) {
+  const expected = fixture("output");
+  // Reproduce the little-endian genrule for x² - 5x + 6 without executing Starlark or shell commands.
+  const quadratic = dir.endsWith("/programs/quadratic/solve");
+  if (input && !quadratic && !existsSync(`${dir}/${input}`)) return blocked("Generated input fixture");
+  for (const crate of crates) {
+    const library = crate.path !== dir;
+    if (libraries.has(crate.path)) continue;
+    const work = library ? dirname(crate.output) : cwd;
+    if (library) mkdirSync(work, { recursive: true });
+    const compile = spawnSync("bash", ["/project/scripts/compile.sh", library ? "library" : "1", basename(crate.path)], {
+      cwd: work, timeout: 120000, killSignal: "SIGKILL", env: {
+        ...process.env, MATRIX_CRATE: crate.path, MATRIX_CONST_EVAL: crate.constEval ? "1" : "0",
+        MATRIX_DIRECT: crate.direct.join(" "), MATRIX_BELOW: crate.below.join(" "),
+      },
+    });
+    if (compile.status === 0) {
+      if (library) libraries.add(crate.path);
+      continue;
+    }
     const log = compile.stderr.toString();
     if (compile.error || compile.signal || !existsSync("/tmp/emit") && log.includes("Building the unproved")) {
       throw compile.error || new Error(log);
@@ -73,14 +97,15 @@ function probe(dir, cwd) {
     const detail = log.split("\n").find((line) => line.startsWith("  ") && line.includes("::") && line.includes(": "))?.trim()
       || log.split("\n").find((line) => /error:|Error:|unsupported/.test(line)) || "See compiler log";
     console.error(log.slice(-600));
-    return { result: stage, detail: detail.replaceAll(cwd, "").slice(0, 120) };
+    const context = library ? `${basename(crate.path)}: ` : "";
+    return { result: stage, detail: context + detail.replaceAll(work, "").slice(0, 120) };
   }
   const wasm = readFileSync(`${cwd}/program.wasm`);
   const bytes = wasm.length;
   const module = new WebAssembly.Module(wasm);
   const unsupported = missing(module);
   if (unsupported.length) return { bytes, result: "host", detail: unsupported.join(", ") };
-  const options = { cwd, timeout: 5000, killSignal: "SIGKILL", input: input ? readFileSync(`${dir}/${input}`) : Buffer.alloc(0) };
+  const options = { cwd, timeout: 5000, killSignal: "SIGKILL", input: quadratic ? doubles(1, -5, 6) : input ? readFileSync(`${dir}/${input}`) : Buffer.alloc(0) };
   if (name === "save") options.input = Buffer.alloc(8193, 37);
   const original = new Set(readdirSync(cwd));
   for (const [path, data] of Object.entries(seed(name))) writeFileSync(`${cwd}/${path}`, data);
@@ -108,8 +133,7 @@ function probe(dir, cwd) {
     if (trapped) console.error(actual.stderr.toString().slice(-800));
     return { bytes, result: "runtime", detail: `Linux ${native.signal || native.status}, Wasm ${actual.signal || (trapped ? "trap" : actual.status)}` };
   }
-  const expected = fixture("output");
-  const fixtureMatches = !expected || (existsSync(`${dir}/${expected}`) && readFileSync(`${dir}/${expected}`).equals(native.stdout));
+  const fixtureMatches = quadratic ? doubles(3).equals(native.stdout) : !expected || (existsSync(`${dir}/${expected}`) && readFileSync(`${dir}/${expected}`).equals(native.stdout));
   const sameOutput = actual.stdout.equals(native.stdout) && actual.stderr.equals(native.stderr);
   const sameFiles = snapshot(files) === readFileSync(`${cwd}/wasm-files.json`, "utf8");
   const matches = native.status === actual.status && sameOutput && fixtureMatches && sameFiles;
