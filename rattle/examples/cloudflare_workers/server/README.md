@@ -4,7 +4,7 @@ A named SQLite Durable Object owns one file called `page`. A client can replace 
 
 ## Try it live
 
-Open the [Workers demo](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo** for an isolated experiment. To try the public TCP endpoint, enter a public message and select **Save & reconnect**. Then run this command to read the same file over a third connection.
+Open the [Workers demo](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo** for an isolated experiment. To try the public TCP endpoint, expand **Browser terminal**, enter a public message and select **Save & reconnect**. Then run this command to read the same file over a third connection.
 
 ```sh
 printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
@@ -21,6 +21,8 @@ The [homepage](../src/web/server.html) sends your message to [`POST /api/posix`]
 3. A finishes its command after B replies. A opens `page` and reads the new value. C connects with fresh Wasm memory and reads the same file. The check requires both replies to contain the entire original message.
 
 The [runtime](../../../compiler/backend/codegen/emscripten/runtime.h) records the calls at the Emscripten libc boundary. The checker tracks the accepted socket so it can distinguish a suspended read from the listener waiting for a connection. It checks that B’s update took place during that suspension, along with the byte counts, file operations and acknowledgement order. The trace shows a POSIX subset, a Linux readiness call (`epoll_wait`) and a Workers storage barrier (`storage.sync()`). It does not establish full POSIX conformance or crash consistency. The restart test below reopens the SQLite directory in a new workerd process.
+
+For a successful run, `milestones` gives zero-based indices into the returned `events` array. They locate A’s wait on the accepted socket, B’s storage commit, and the last positive file reads by A and C. The [diagram](../src/web/server-trace.js) tracks the descriptors of each Wasm instance separately. It can show any event and highlight related calls in the original Rattle source. The four-step replay uses a slower presentation speed. It makes no additional TCP requests and measures no latency.
 
 **Replay Linux tests** uses `POST /api/posix/linux` to replay [the fixtures](cases.json) in another isolated room. The [native test](../scripts/native-server.mjs) checks the same expected bytes over Linux loopback in CI. Only the Workers side runs on demand.
 

@@ -1,10 +1,10 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. One TCP client finds the file missing and waits mid-command. A second writes your message and a third reads it from a fresh Wasm instance. Expand the trace to inspect the file descriptors, return values and the Durable Object storage commit. Each run uses a separate room and clears it afterward.
+[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. One TCP client finds the file missing and waits mid-command. A second writes your message and a third reads it from a fresh Wasm instance. Click a step in the diagram to pause replay. Switch to **Trace** to inspect individual calls and **server.rt** to see the corresponding Rattle source. Each run uses a separate room and clears it afterward.
 
 **Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/server.rt). See [what the experiment measures](server/README.md#what-the-experiment-measures).
 
-To write to the shared public room instead, choose **Save & reconnect**. Read the same file from your terminal.
+To write to the shared room, expand **Browser terminal**, enter a public message and choose **Save & reconnect**. Read the same file from your terminal.
 
 ```sh
 printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000

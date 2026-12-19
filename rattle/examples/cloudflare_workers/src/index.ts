@@ -29,6 +29,7 @@ import { catalog } from "./catalog";
 import compatibility from "../build/compatibility.json";
 import serverPage from "./web/server.html?raw";
 import serverScript from "./web/server.js?raw";
+import traceScript from "./web/server-trace.js?raw";
 import serverStyles from "./web/server.css?raw";
 import page from "./web/index.html?raw";
 import styles from "./web/style.css?raw";
@@ -51,6 +52,7 @@ const pages = new Map([
   ["/", [page.replace("<!-- server -->", serverPage), "text/html"]],
   ["/lab.css", [styles + serverStyles, "text/css"]],
   ["/server.js", [serverScript, "text/javascript"]],
+  ["/server-trace.js", [traceScript, "text/javascript"]],
   ["/lab.js", [script, "text/javascript"]],
   ["/preview.js", [preview, "text/javascript"]],
   ["/scene.js", [controls, "text/javascript"]],

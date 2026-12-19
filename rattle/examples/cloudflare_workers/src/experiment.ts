@@ -98,21 +98,32 @@ function checkTrace(events: Observation[], bytes: number) {
   const client = calls(1).find(e => e.call === "accept")?.result;
   const missing = events.findIndex(e => e.session === 1 && e.call === "open" && e.path === "page" && e.result === -2);
   const waits = events.filter(e => e.session === 1 && e.fd === client && (e.call === "epoll_wait" || e.call === "ready"));
-  const overlap = waits.some((wait, i) => {
+  const parked = waits.find((wait, i) => {
     const ready = waits[i + 1];
     return wait.call === "epoll_wait" && ready?.call === "ready" && ready.result > 0 &&
       file && missing < events.indexOf(wait) && events.indexOf(wait) < events.indexOf(file) &&
       committed >= 0 && events.indexOf(writer[committed]) < events.indexOf(ready);
   });
 
-  const reopen = [1, 3].every(id => {
+  // The UI links to these exact observations. A socket can wake more than
+  // once, and a single file can take several reads to return all its bytes.
+  function lastRead(id: number) {
     const group = calls(id);
     const opened = group.find(e => e.call === "open" && e.path === "page" && e.result >= 0);
-    if (!opened || committed < 0 || events.indexOf(opened) <= events.indexOf(writer[committed])) return false;
-    const reads = group.filter(e => e.fd === opened.result && e.call === "read");
-    return reads.at(-1)?.result === 0 && reads.reduce((n, e) => n + e.result, 0) === bytes;
-  });
-  return { sockets, missing: missing >= 0, overlap, publish, reopen };
+    if (!opened || committed < 0 || events.indexOf(opened) <= events.indexOf(writer[committed])) return -1;
+    const reads = group.slice(group.indexOf(opened) + 1).filter(e => e.fd === opened.result && e.call === "read");
+    if (reads.at(-1)?.result !== 0 || reads.reduce((n, e) => n + e.result, 0) !== bytes) return -1;
+    const last = reads.findLast(e => e.result > 0);
+    return last ? events.indexOf(last) : -1;
+  }
+  const milestones = {
+    wait: parked ? events.indexOf(parked) : -1,
+    commit: events.indexOf(writer[committed]),
+    resume: lastRead(1),
+    reopen: lastRead(3),
+  };
+  const reopen = milestones.resume > milestones.commit && milestones.reopen > milestones.resume;
+  return { milestones, checks: { sockets, missing: missing >= 0, overlap: !!parked, publish, reopen } };
 }
 
 export async function runExperiment(request: Request, ctx: ExecutionContext, mode: "trace" | "linux"): Promise<Response> {
@@ -135,13 +146,15 @@ export async function runExperiment(request: Request, ctx: ExecutionContext, mod
     }
     const { value: replies, events } = await isolated(ctx, connect => clients(connect, message));
     const expected = "VALUE " + message + "\nBYE\n";
+    const { milestones, checks: calls } = checkTrace(events, input.length);
     const checks = {
-      ...checkTrace(events, input.length),
+      ...calls,
       replies: replies.initial === "EMPTY\n" && replies.publish === "OK\nBYE\n" &&
         replies.resume === expected && replies.reopen === expected,
     };
+    const passed = Object.values(checks).every(Boolean);
     return Response.json({
-      passed: Object.values(checks).every(Boolean), checks, bytes: input.length, events, replies,
+      passed, checks, bytes: input.length, events, replies, milestones: passed ? milestones : undefined,
     }, { headers });
   } catch {
     return new Response("TCP experiment interrupted. Please try again.", { status: 502 });

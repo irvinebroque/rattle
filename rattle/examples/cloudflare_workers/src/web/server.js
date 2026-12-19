@@ -1,15 +1,27 @@
-const el = id => document.getElementById(id);
-const art = document.querySelector(".tcp-art");
-const traffic = el("traffic");
-const status = el("tcp-online");
-const input = el("tcp-input");
-const terminal = el("show-log");
-const source = el("show-source");
-const trace = el("show-trace");
-let count = 0;
-let busy = false;
+import { describeEvent, traceFrames } from "./server-trace.js";
 
-function append(parent, tag, text, className) {
+const el = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const views = all(".tcp-views button");
+const steps = all(".trace-step");
+const clients = all(".tcp-client");
+const diagram = el("show-diagram");
+const trace = el("show-trace");
+const source = el("show-source");
+const replay = el("replay-trace");
+const note = el("demo-note");
+const initialNote = note.textContent;
+const form = el("message-form");
+const outcome = document.querySelector(".tcp-outcome");
+const message = el("message");
+const rows = el("trace-body");
+const sourceCode = el("tcp-source");
+let playback;
+let cursor = 0;
+let timer;
+let nextStep = 0;
+
+function append(parent, tag, text, className = "") {
   const line = document.createElement(tag);
   line.className = className;
   line.textContent = text;
@@ -18,75 +30,218 @@ function append(parent, tag, text, className) {
 }
 
 function panel(selected) {
-  for (const button of [terminal, source, trace]) {
+  pauseReplay();
+  for (const button of views) {
     el(button.getAttribute("aria-controls")).hidden = button !== selected;
     button.setAttribute("aria-pressed", String(button === selected));
   }
-  if (selected === terminal) traffic.scrollTop = traffic.scrollHeight;
+  if (playback) selectEvent(cursor);
 }
 
-function animate(file) {
-  art.classList.remove("sending", "file");
-  // Restart the packet animation when two connections run back-to-back.
-  art.getBoundingClientRect();
-  art.classList.toggle("file", file);
-  art.classList.add("sending");
+function renderTable(events) {
+  const fragment = document.createDocumentFragment();
+  for (const [index, event] of events.entries()) {
+    const [call, result] = describeEvent(event);
+    const row = append(fragment, "tr", "");
+    append(row, "td", String(index + 1).padStart(2, "0"));
+    append(row, "td", "ABC"[event.session - 1]);
+    const select = append(append(row, "td", ""), "button", call);
+    select.setAttribute("aria-label", `Inspect event ${index + 1}, ${call}`);
+    append(row, "td", result);
+  }
+  rows.replaceChildren(fragment);
+  el("event-count").textContent = events.length;
+  trace.disabled = false;
 }
 
-function formatCall(event) {
-  if (event.call === "open" && event.result === -2) return `open(${event.path}) → ENOENT (-2)`;
-  if (event.call === "storage.sync") return "storage.sync()  ·  Durable Object";
-  if (event.call === "epoll_wait") return `epoll_wait  ·  waiting on fd ${event.fd}`;
-  if (event.call === "ready") return `epoll_wait  ·  fd ${event.fd} → ${event.result}`;
-  const args = event.path ? [event.path, event.to].filter(Boolean).join(", ") : event.fd < 0 ? "" : event.fd;
-  return `${event.call}(${args}) → ${event.result}`;
+function center(container, row) {
+  container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
 }
 
-function showReport({ passed, checks, events, bytes, replies }) {
-  const result = el("trace-result");
-  const body = el("trace-body");
-  result.className = passed ? "verified" : "unverified";
-  if (passed) {
-    result.textContent = `✓  ${bytes} ${bytes === 1 ? "byte" : "bytes"} matched on both reads`;
-    const step = (client, title, detail) => {
-      const row = append(body, "div", "", "trace-step");
-      append(row, "span", client, "client");
-      append(row, "strong", title, "");
-      append(row, "div", detail, "");
-    };
-    step("A", "Found no file, then waited", "open(page) → ENOENT · epoll_wait");
-    step("B", "Saved the file while A waited", "open → write → fsync → close → rename");
-    append(body.lastChild, "div", "storage.sync() → OK", "");
-    step("A", "Resumed and read the file", replies.resume.split("\n")[0]);
-    step("C", "Reopened it in a fresh Wasm instance", replies.reopen.split("\n")[0]);
+function selectEvent(index) {
+  const { frames, events } = playback;
+  cursor = index;
+  const frame = frames[index];
+  const [call, result] = describeEvent(events[index]);
+  el("event-label").textContent = `${index + 1}/${events.length} · ${frame.client} · ${call} → ${result}`;
+  el("event-prev").disabled = index === 0;
+  el("event-next").disabled = index === events.length - 1;
+  steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i === frame.phase)));
+  clients.forEach((node, i) => {
+    node.classList.toggle("current", "ABC"[i] === frame.client);
+    node.querySelector(".cmd").textContent = frame.labels[i];
+  });
+  el("tcp-flow").setAttribute("d", el("wire-" + frame.client).getAttribute("d"));
+  el("tcp-diagram").classList.toggle("returning", frame.returning);
+  el("tcp-storage").classList.toggle("active", !!frame.op);
+  el("tcp-op").textContent = frame.op;
+  el("tcp-file").textContent = frame.file;
+  rows.querySelector("[aria-current]")?.removeAttribute("aria-current");
+  const row = rows.children[index];
+  row.setAttribute("aria-current", "true");
+  if (!el("tcp-trace").hidden) center(el("tcp-trace"), row);
+  sourceCode.querySelector("[aria-current]")?.removeAttribute("aria-current");
+  if (frame.source) {
+    const line = [...sourceCode.children].find(node => node.textContent.includes(frame.source));
+    if (line) {
+      line.setAttribute("aria-current", "true");
+      if (!el("tcp-code").hidden) center(sourceCode, line);
+    }
+  }
+}
+
+function playLabel(text) {
+  replay.querySelector("span").textContent = text;
+  replay.classList.toggle("playing", !!timer);
+}
+
+export function pauseReplay() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = undefined;
+  playLabel("Resume");
+}
+
+function inspect(index) {
+  pauseReplay();
+  nextStep = 0;
+  playLabel("Replay run");
+  selectEvent(index);
+}
+
+// The pauses are reading time. The four positions come from this run's
+// verified observations, including the wait spanning the SQLite commit.
+function advance() {
+  selectEvent(playback.positions[nextStep++]);
+  if (nextStep === playback.positions.length) {
+    nextStep = 0;
+    timer = undefined;
+    playLabel("Replay run");
   } else {
-    const failures = Object.keys(checks).filter(key => !checks[key]);
-    result.textContent = "Couldn’t verify " + failures.join(", ") + ". Inspect the calls below.";
-  }
-  const log = append(body, "details", "", "trace-log");
-  append(log, "summary", `Inspect all ${events.length} events`, "");
-  for (const event of events) {
-    const line = append(log, "div", "", "");
-    append(line, "span", "ABC"[event.session - 1], "");
-    append(line, "code", formatCall(event), "");
+    timer = setTimeout(advance, 1850);
+    playLabel("Pause");
   }
 }
 
-async function experiment(value) {
-  const result = el("trace-result");
-  result.className = "";
-  result.textContent = "Opening an isolated Durable Object…";
-  el("trace-body").replaceChildren();
-  el("tcp-trace").scrollTop = 0;
-  animate(true);
+function reset(renderSource) {
+  pauseReplay();
+  playback = undefined;
+  nextStep = 0;
+  playLabel("Replay run");
+  panel(diagram);
+  el("event-step").hidden = outcome.hidden = trace.disabled = true;
+  form.hidden = false;
+  note.textContent = initialNote;
+  note.className = "";
+  el("trace-result").className = "";
+  el("saved-value").textContent = "";
+  el("saved-count").textContent = "";
+  el("event-label").textContent = "";
+  el("event-count").textContent = "";
+  rows.replaceChildren();
+  el("tcp-diagram").classList.remove("returning");
+  el("tcp-flow").removeAttribute("d");
+  el("tcp-storage").classList.remove("active");
+  el("tcp-op").textContent = "";
+  el("tcp-file").textContent = "page";
+  clients.forEach((node, i) => {
+    node.classList.remove("current");
+    node.querySelector(".cmd").textContent = i === 1 ? "PUT" : "GET";
+  });
+  steps.forEach((step, i) => {
+    step.disabled = true;
+    step.removeAttribute("aria-pressed");
+    if (i > 1) step.querySelector("code").textContent = "open → read";
+  });
+  renderSource(sourceCode);
+}
+
+async function experiment(renderSource) {
+  reset(renderSource);
+  const value = message.value;
+  const submit = el("run-posix");
+  submit.disabled = message.readOnly = true;
+  note.textContent = "Opening three TCP connections in an isolated Durable Object…";
   try {
     const response = await fetch("/api/posix", { method: "POST", body: value, signal: AbortSignal.timeout(12000) });
-    if (!response.ok) throw new Error("Request failed");
-    showReport(await response.json());
+    if (!response.ok) throw new Error("Run failed");
+    const { passed, checks, events, bytes, replies, milestones } = await response.json();
+    renderTable(events);
+    if (!passed) {
+      note.className = "failure";
+      note.textContent = "Couldn’t verify " + Object.keys(checks).filter(key => !checks[key]).join(", ") + ". Inspect the trace or retry.";
+      panel(trace);
+      return;
+    }
+    const { frames, positions } = traceFrames(events, milestones);
+    renderSource(sourceCode, true);
+    cursor = positions[0];
+    playback = { frames, positions, events };
+    steps.forEach((step, i) => {
+      step.disabled = false;
+      if (i > 1) step.querySelector("code").textContent = "read → " + frames[positions[i]].bytes + " B";
+    });
+    el("saved-value").textContent = replies.reopen.slice("VALUE ".length, -"\nBYE\n".length);
+    el("saved-count").textContent = bytes === 1 ? "· 1 byte" : "· " + bytes + " bytes";
+    el("trace-result").className = "verified";
+    form.hidden = true;
+    outcome.hidden = el("event-step").hidden = false;
+    note.textContent = "Recorded on Workers · Slowed down for replay";
+    panel(diagram);
+    if (document.hidden || el("server").hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      inspect(positions[1]);
+    } else {
+      advance();
+    }
+    if (!el("server").hidden && !document.hidden) {
+      replay.focus({ preventScroll: true });
+      if (matchMedia("(max-width: 880px)").matches) {
+        document.querySelector(".tcp-demo").scrollIntoView({ block: "nearest" });
+      }
+    }
   } catch {
-    result.className = "unverified";
-    result.textContent = "Couldn’t complete the run. Try again with a single line of text.";
+    reset(renderSource);
+    note.className = "failure";
+    note.textContent = "Couldn’t complete the run. Try again with a single line of text.";
+  } finally {
+    submit.disabled = message.readOnly = false;
   }
+}
+
+function mountExperiment(renderSource) {
+  renderSource(sourceCode);
+  for (const button of views) button.onclick = () => panel(button);
+  steps.forEach((step, i) => {
+    step.onclick = () => inspect(playback.positions[i]);
+  });
+  el("event-prev").onclick = () => inspect(cursor - 1);
+  el("event-next").onclick = () => inspect(cursor + 1);
+  rows.onclick = event => {
+    const row = event.target.closest("tr");
+    if (row && playback) inspect(row.sectionRowIndex);
+  };
+  replay.onclick = () => {
+    if (timer) return pauseReplay();
+    panel(diagram);
+    advance();
+  };
+  el("new-run").onclick = () => {
+    reset(renderSource);
+    message.focus();
+    message.select();
+  };
+  message.oninput = () => {
+    const bytes = new TextEncoder().encode(message.value);
+    message.setCustomValidity(bytes.length > 640 ? "Use at most 640 UTF-8 bytes." :
+      bytes.some(b => b < 32 || b === 127) ? "Use a single line without control characters." : "");
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!el("run-posix").disabled) void experiment(renderSource);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseReplay();
+  });
 }
 
 async function replayLinux() {
@@ -121,6 +276,12 @@ async function replayLinux() {
   }
 }
 
+const traffic = el("traffic");
+const status = el("tcp-online");
+const input = el("tcp-input");
+let count = 0;
+let busy = false;
+
 function state(label, kind) {
   status.className = kind;
   status.textContent = label;
@@ -133,7 +294,6 @@ async function exchange(line) {
   const duration = append(heading, "span", "Sending…", "duration");
   append(session, "div", line, "tcp-out");
   traffic.scrollTop = traffic.scrollHeight;
-  animate(line === "GET" || line.startsWith("PUT "));
   state("Sending", "waiting");
   const start = performance.now();
   try {
@@ -154,19 +314,12 @@ async function exchange(line) {
   }
 }
 
-async function run(line, { reconnect = false, initial = false, demo = false } = {}) {
+async function run(line, reconnect = false) {
   if (busy) return;
   busy = true;
-  const controls = [el("run-posix"), el("write-message"), el("read-message"), el("tcp-command").querySelector("button")];
+  const controls = [el("write-message"), el("read-message"), el("tcp-command").querySelector("button")];
   for (const button of controls) button.disabled = true;
-  if (!initial) {
-    panel(demo ? trace : terminal);
-    if (matchMedia("(max-width: 880px)").matches) {
-      document.querySelector(".tcp-right").scrollIntoView({ block: "nearest" });
-    }
-  }
   try {
-    if (demo) return await experiment(line);
     const first = await exchange(line);
     if (reconnect && first === "OK") {
       const read = await exchange("GET");
@@ -184,14 +337,10 @@ async function run(line, { reconnect = false, initial = false, demo = false } = 
 
 export function mountServer(renderSource) {
   if (count) return;
-  for (const button of [terminal, source, trace]) button.onclick = () => panel(button);
-  renderSource(el("tcp-source"));
-  el("message-form").onsubmit = event => {
+  mountExperiment(renderSource);
+  el("public-form").onsubmit = event => {
     event.preventDefault();
-    void run(el("message").value, { demo: true });
-  };
-  el("write-message").onclick = () => {
-    if (el("message-form").reportValidity()) void run("PUT " + el("message").value, { reconnect: true });
+    void run("PUT " + el("public-message").value, true);
   };
   el("run-linux").onclick = replayLinux;
   el("read-message").onclick = () => void run("GET");
@@ -221,5 +370,5 @@ export function mountServer(renderSource) {
       selection.addRange(range);
     }
   };
-  void run("PING", { initial: true });
+  void run("PING");
 }

@@ -412,11 +412,22 @@ test("the POSIX demo traces real overlapping clients in isolated rooms", async (
   await Promise.all(["test 🦀", "🦀".repeat(160)].map(async value => {
     const response = await submit(value);
     assert.equal(response.status, 200);
-    const { passed, checks, bytes, replies, events } = await response.json();
+    const { passed, checks, bytes, replies, events, milestones } = await response.json();
     assert.equal(passed, true, JSON.stringify(checks));
     assert.deepEqual(checks, { sockets: true, missing: true, overlap: true, publish: true, reopen: true, replies: true });
     assert.equal(bytes, Buffer.byteLength(value));
     assert.deepEqual(replies, { initial: "EMPTY\n", publish: "OK\nBYE\n", resume: "VALUE " + value + "\nBYE\n", reopen: "VALUE " + value + "\nBYE\n" });
+    const { wait, commit, resume, reopen } = milestones;
+    assert.ok(wait < commit && commit < resume && resume < reopen);
+    assert.deepEqual([wait, commit, resume, reopen].map(i => [events[i].session, events[i].call]), [
+      [1, "epoll_wait"], [2, "storage.sync"], [1, "read"], [3, "read"],
+    ]);
+    assert.equal(events[wait].fd, events.find(e => e.session === 1 && e.call === "accept").result);
+    for (const i of [resume, reopen]) {
+      const open = events.find(e => e.session === events[i].session && e.call === "open" && e.result >= 0);
+      assert.equal(events[i].fd, open.result);
+      assert.ok(events[i].result > 0);
+    }
     const sequence = events.filter(e => e.session === 2 && ["open", "write", "fsync", "rename", "storage.sync"].includes(e.call));
     assert.deepEqual(sequence.map(e => e.call), ["open", "write", "fsync", "rename", "storage.sync"]);
     assert.equal(sequence[1].result, bytes);

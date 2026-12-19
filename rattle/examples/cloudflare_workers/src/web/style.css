@@ -454,7 +454,7 @@ canvas {
 .primary:hover {
   background: #ff8552;
 }
-.primary span {
+#run span {
   font: 11px var(--mono);
   border-radius: 4px;
   background: #ffffff40;
@@ -825,7 +825,7 @@ th:first-child {
   .workbench {
     grid-template-columns: 45% 55%;
   }
-  .primary span {
+  #run span {
     display: none;
   }
   .controls {

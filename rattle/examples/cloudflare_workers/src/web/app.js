@@ -1,4 +1,4 @@
-import { mountServer } from "/server.js";
+import { mountServer, pauseReplay } from "/server.js";
 import { mountScene } from "/scene.js";
 import { mountEditions } from "/editions.js";
 
@@ -228,8 +228,9 @@ async function run() {
 
 // Select whole functions from the same source the guest is built from.
 // Preserve original line numbers so readers can find them in the full file.
-function renderServer(panel) {
+function renderServer(panel, full = false) {
   let inside = false;
+  if (full) return renderCode(catalog.source.server, null, panel);
   renderCode(catalog.source.server, null, panel, line => {
     if (/^fn (publish|run)\(/.test(line)) inside = true;
     if (!inside) return false;
@@ -243,6 +244,7 @@ menu.onclick = () => menu.setAttribute("aria-expanded", String(menu.getAttribute
 byId("navigation").onclick = () => menu.setAttribute("aria-expanded", "false");
 
 function route() {
+  pauseReplay();
   menu.setAttribute("aria-expanded", "false");
   pending?.abort();
   scene?.dispose();

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { checkDiagram, checkFailedRun } from "./diagram.mjs";
 
 const server = process.env.RATTLE_WORKER_URL
   ? null
@@ -43,6 +44,7 @@ try {
       await page.locator(link).click();
     }
     await page.locator("#tcp-online.live").waitFor();
+    await page.locator("#show-source").click();
     const source = await page.locator("#tcp-source").innerText();
     assert.match(source, /fn publish/);
     assert.match(source, /TcpListener::bind/);
@@ -56,19 +58,13 @@ try {
           `The Rattle excerpt should fit at ${width}px`);
       }
     }
-    const value = "Hello over TCP 🦀 <test>";
-    await page.locator("#message").fill(value);
-    await page.locator("#run-posix").click();
-    await page.locator("#trace-result.verified").waitFor();
-    assert.match(await page.locator("#trace-result").innerText(), new RegExp(Buffer.byteLength(value) + " bytes matched"));
-    assert.deepEqual(await page.locator(".trace-step .client").allTextContents(), ["A", "B", "A", "C"]);
-    assert.equal(await page.locator(".trace-step div").last().textContent(), "VALUE " + value);
-    assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG"]);
-    await page.locator(".trace-log summary").click();
-    const calls = await page.locator(".trace-log").innerText();
-    assert.match(calls, /epoll_wait[\s\S]*fsync[\s\S]*rename\(next, page\)[\s\S]*storage.sync[\s\S]*open\(page\)/);
-    await checkWidth();
+    await page.locator("#show-diagram").click();
+    await checkDiagram(page, checkWidth);
+    if (server) await checkFailedRun(page);
+    await page.locator("#public-terminal summary").click();
     if (server) {
+      const value = "Hello over TCP 🦀 <test>";
+      await page.locator("#public-message").fill(value);
       await page.locator("#write-message").click();
       await page.locator(".tcp-saved").waitFor();
       assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG", "OK", "VALUE " + value]);

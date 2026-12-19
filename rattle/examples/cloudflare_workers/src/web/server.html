@@ -2,37 +2,66 @@
   <div class="intro">
     <div>
       <h1 id="server-title">Rattle on Cloudflare Workers<span>.</span></h1>
-      <p>Try POSIX file and socket calls in a live <a href="https://github.com/anthropics/rattle">Rattle</a> server compiled to WebAssembly with Emscripten.</p>
+      <p>A <a href="https://github.com/anthropics/rattle">Rattle</a> TCP server compiled to WebAssembly with Emscripten. Follow its POSIX calls.</p>
     </div>
   </div>
-  <div class="tcp-demo">
-    <div class="tcp-left">
-      <div class="tcp-art" aria-hidden="true">
-        <svg viewBox="0 0 440 146" fill="none" stroke="#242c2c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <g stroke="#a6aaa5" stroke-dasharray="3 5">
-            <path d="M95 64h84M261 64h80"/>
-            <path d="M95 76h84M261 76h80"/>
+  <article class="tcp-demo" aria-labelledby="experiment-title">
+    <div class="tcp-bar">
+      <h2 id="experiment-title">One file, three TCP clients</h2>
+      <div class="tcp-views" role="group" aria-label="Experiment views">
+        <button id="show-diagram" aria-pressed="true" aria-controls="tcp-diagram">Diagram</button>
+        <button id="show-source" aria-pressed="false" aria-controls="tcp-code">server.rt</button>
+        <button id="show-trace" aria-pressed="false" aria-controls="tcp-trace" disabled>Trace <span id="event-count"></span></button>
+      </div>
+    </div>
+    <div id="tcp-diagram">
+      <div class="tcp-art">
+        <svg class="tcp-drawing" viewBox="0 0 620 342" role="img" aria-labelledby="art-title" stroke="#252d2c" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <title id="art-title">Clients A, B and C connect to a Rattle server and SQLite in one Cloudflare Durable Object.</title>
+          <defs>
+            <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M2 1l5 4-5 4" stroke="#e75116" stroke-width="1.6" />
+            </marker>
+            <g id="laptop" transform="translate(-56 -61)">
+              <path fill="#d2d6d3" d="M35 78 41 28l7-3 55 13-5 45-5 4-30 11-37-11-2-5Z"/>
+              <path fill="white" d="m40 27 57 13-6 47-56-14Z"/>
+              <path fill="#242c2c" d="m45 34 46 10-5 35-45-11Z"/>
+              <path stroke="#ff894e" stroke-width="2.5" d="m54 46 5 7-7 4m10 3 12 3"/>
+              <path fill="#fff" d="m35 73 56 14-28 10-52-16Z"/>
+              <path fill="#d2d6d3" d="m11 81 52 16 28-10v4l-28 10-52-16Z"/>
+              <path d="m34 79 37 10m-22-6 4-2m8 5 5-2m-29-4 5-2m21 19v4"/>
+            </g>
+            <pattern id="tcp-grid" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r=".85" fill="#d7d8d1" stroke="none"/></pattern>
+          </defs>
+          <rect width="620" height="342" fill="url(#tcp-grid)" stroke="none"/>
+          <rect x="262" y="56" width="332" height="230" rx="12" fill="#fffef9" fill-opacity=".87" stroke="#909895" stroke-width="1.3" stroke-dasharray="5 5"/>
+          <rect x="355" y="43" width="146" height="24" fill="#fafaf6" stroke="none"/>
+          <text x="428" y="60" class="boundary">Durable Object</text>
+          <g class="tcp-client">
+            <circle cx="30" cy="58" r="12" stroke-width="1.25" fill="#fff"/>
+            <text x="30" y="63" class="id">A</text>
+            <g transform="translate(93 58) scale(.78)"><use href="#laptop"/></g>
+            <text x="176" y="46" class="cmd">GET</text>
           </g>
-          <g stroke="#da4e0d" stroke-width="2">
-            <path d="m144 60 5 4-5 4m-11 4-5 4 5 4m170-20 5 4-5 4m-11 4-5 4 5 4"/>
+          <g class="tcp-client">
+            <circle cx="30" cy="171" r="12" stroke-width="1.25" fill="#fff"/>
+            <text x="30" y="176" class="id">B</text>
+            <g transform="translate(93 171) scale(.78)"><use href="#laptop"/></g>
+            <text x="176" y="159" class="cmd">PUT</text>
           </g>
-          <g stroke="none" fill="#223136" opacity=".08">
-            <path d="m25 84 48-17 42 19-45 18Z"/>
-            <path d="m177 81 43-18 43 18-43 23Z"/>
-            <ellipse cx="374" cy="88" rx="35" ry="14"/>
+          <g class="tcp-client">
+            <circle cx="30" cy="284" r="12" stroke-width="1.25" fill="#fff"/>
+            <text x="30" y="289" class="id">C</text>
+            <g transform="translate(93 284) scale(.78)"><use href="#laptop"/></g>
+            <text x="176" y="272" class="cmd">GET</text>
           </g>
-          <!-- The client's terminal. -->
-          <g>
-            <path fill="#d2d6d3" d="M35 78 41 28l7-3 55 13-5 45-5 4-30 11-37-11-2-5Z"/>
-            <path fill="white" d="m40 27 57 13-6 47-56-14Z"/>
-            <path fill="#242c2c" d="m45 34 46 10-5 35-45-11Z"/>
-            <path stroke="#ff894e" stroke-width="2.5" d="m54 46 5 7-7 4m10 3 12 3"/>
-            <path fill="#fff" d="m35 73 56 14-28 10-52-16Z"/>
-            <path fill="#d2d6d3" d="m11 81 52 16 28-10v4l-28 10-52-16Z"/>
-            <path d="m34 79 37 10m-22-6 4-2m8 5 5-2m-29-4 5-2m21 19v4"/>
-          </g>
-          <!-- Independent Wasm instance. -->
-          <g>
+          <path class="wire" id="wire-A" d="M134 58H217Q233 58 233 74V155Q233 171 249 171H305"/>
+          <path class="wire" id="wire-C" d="M134 284H217Q233 284 233 268V187Q233 171 249 171H305"/>
+          <path class="wire" id="wire-B" d="M134 171H305"/>
+          <path id="tcp-flow" />
+          <path id="tcp-storage" d="M400 171h60" />
+          <text id="tcp-op" x="429" y="155" class="cmd"></text>
+          <g transform="translate(352 167) scale(1.14) translate(-220 -62)">
             <path fill="#bd440b" d="m180 55 40-18 40 18v24l-40 20-40-20Z"/>
             <path fill="#ff6a2b" d="m180 55 40 18v26l-40-20Z"/>
             <path fill="#ffae77" d="m180 55 40-18 40 18-40 18Z"/>
@@ -43,8 +72,7 @@
             <circle cx="207" cy="68" r="2.5" fill="#ff6a2b"/>
             <g transform="matrix(.6 .27 -.6 .27 220 33)" stroke="none"><path d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2z" fill="#ef591d"/><path d="M2 27l10 9H2z" fill="#212729"/></g>
           </g>
-          <!-- SQLite file store. -->
-          <g>
+          <g transform="translate(510 167) scale(1.13) translate(-370 -68)">
             <path fill="#e3e7e4" d="M337 41v43a33 12 0 0 0 66 0V41"/>
             <path fill="#ff7235" d="M337 68a33 12 0 0 0 66 0v14a33 12 0 0 1-66 0Z"/>
             <path fill="white" d="M337 41v14a33 12 0 0 0 66 0V41"/>
@@ -52,83 +80,95 @@
             <ellipse cx="370" cy="41" rx="33" ry="12" fill="#fff"/>
             <path d="M348 56v1m0 12v1m0 13v1" stroke-width="3"/>
           </g>
-          <g stroke="none" fill="#565d5c" font-size="12" text-anchor="middle" font-family="ui-monospace, monospace">
-            <text x="61" y="129">Client</text><text x="220" y="129">Rattle server</text><text x="370" y="129">SQLite</text>
-          </g>
-          <g stroke="none" fill="#fa6424">
-            <circle class="packet out" cx="109" cy="64" r="3.5"/><circle class="packet back" cx="172" cy="76" r="3.5"/>
-            <circle class="packet out storage" cx="267" cy="64" r="3.5"/><circle class="packet back storage" cx="331" cy="76" r="3.5"/>
-          </g>
+          <text class="tcp-node" x="352" y="239">Rattle server</text>
+          <text x="352" y="258" class="tcp-sub">WebAssembly</text>
+          <text class="tcp-node" x="510" y="239">SQLite</text>
+          <text x="510" y="258" class="tcp-sub" id="tcp-file">page</text>
         </svg>
       </div>
-      <form id="message-form">
-        <h2>One file, three TCP clients</h2>
-        <p>One client waits while another saves your message. A third opens the file in a fresh WebAssembly instance.</p>
-        <input id="message" aria-label="Message to save" value="Hello from Rattle!" autocomplete="off" maxlength="160" required aria-describedby="demo-note" />
-        <div class="message-actions">
-          <button class="primary" type="submit" id="run-posix">Run POSIX demo
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
-          </button>
-          <span id="demo-note">Isolated run</span>
-        </div>
-        <div class="public-file">
-          <p id="public-note">Public file · Anyone can read or replace it.</p>
-          <button type="button" id="write-message" aria-describedby="public-note">Save &amp; reconnect</button>
-          <button type="button" id="read-message">Read file</button>
-        </div>
-      </form>
+      <div class="tcp-steps" role="group" aria-label="Inspect a step in this run">
+        <button class="trace-step" disabled><span>01</span><b>A waits for input</b><code>epoll_wait</code></button>
+        <button class="trace-step" disabled><span>02</span><b>B writes while A waits</b><code>write → fsync → rename</code></button>
+        <button class="trace-step" disabled><span>03</span><b>A resumes and reads</b><code>open → read</code></button>
+        <button class="trace-step" disabled><span>04</span><b>C reads in a fresh Wasm instance</b><code>open → read</code></button>
+      </div>
     </div>
-    <div class="tcp-right">
-      <div class="tcp-bar">
-        <button id="show-source" aria-pressed="true" aria-controls="tcp-code">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 1 10l4 5m10-10 4 5-4 5M12 3 8 17"/></svg> server.rt
+    <div id="tcp-code" hidden>
+      <pre id="tcp-source" tabindex="0" aria-label="Rattle server source"></pre>
+      <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/server.rt">View full source on GitHub ↗</a>
+    </div>
+    <div id="tcp-trace" aria-label="Recorded events" tabindex="0" hidden>
+      <table aria-label="Recorded file and socket calls">
+        <thead><tr><th>#</th><th>Client</th><th>Call</th><th>Result</th></tr></thead>
+        <tbody id="trace-body"></tbody>
+      </table>
+    </div>
+    <form id="message-form">
+      <input id="message" spellcheck="false" aria-label="Message to save in an isolated file" value="Hello from Rattle!" required autocomplete="off" aria-describedby="demo-note" />
+      <button class="primary" type="submit" id="run-posix">Run POSIX demo <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></button>
+    </form>
+    <div class="tcp-outcome" hidden>
+      <div id="trace-result" role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        <b>Both reads matched</b>
+        <code><bdi id="saved-value"></bdi> <span id="saved-count"></span></code>
+      </div>
+      <div class="tcp-actions">
+        <button id="new-run">New run</button>
+        <button id="replay-trace" class="primary">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.3 8A7 7 0 1 1 4 14"/></svg>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12m6-12v12"/></svg>
+          <span>Replay run</span>
         </button>
-        <button id="show-trace" aria-pressed="false" aria-controls="tcp-trace">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h4l2-7 4 12 2-5h4"/></svg> Trace
-        </button>
-        <button id="show-log" aria-pressed="false" aria-controls="tcp-console">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 4 6 6-6 6m7 0h7"/></svg> Terminal
-        </button>
-        <span id="tcp-online" role="status">Checking</span>
       </div>
-      <div id="tcp-trace" tabindex="0" aria-label="Live file and socket trace" hidden>
-        <div id="trace-result" role="status">Run the POSIX demo to see the calls from all three connections.</div>
-        <div id="trace-body"></div>
-      </div>
-      <div id="tcp-console" hidden>
-        <div id="traffic" role="log" tabindex="0" aria-label="Live TCP exchanges"></div>
-        <form id="tcp-command">
-          <label for="tcp-input" aria-label="TCP command">›</label>
-          <input id="tcp-input" aria-label="Send one TCP command" maxlength="1024" placeholder="Type PING, GET, PUT hello or QUIT" autocomplete="off" spellcheck="false" required />
-          <button type="submit" aria-label="Send command" title="Send command"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 4v8H3m5-5-5 5 5 5"/></svg></button>
-        </form>
-      </div>
-      <div id="tcp-code">
-        <pre id="tcp-source" tabindex="0" aria-label="Rattle server source"></pre>
-        <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/server.rt">View full source on GitHub ↗</a>
-      </div>
+    </div>
+  </article>
+  <div class="tcp-caption">
+    <span id="demo-note" role="status">Each run uses an isolated Durable Object and clears its file afterward.</span>
+    <div id="event-step" role="group" aria-label="Inspect individual events" hidden>
+      <button id="event-prev" aria-label="Previous event">←</button>
+      <code id="event-label" aria-live="polite"></code>
+      <button id="event-next" aria-label="Next event">→</button>
     </div>
   </div>
   <div class="tcp-access">
     <div>
-      <h2>Connect from your terminal</h2>
-      <p>Use the public file over netcat. Type <code>PING</code>, <code>PUT hello</code>, <code>GET</code> or <code>QUIT</code>. TCP is unencrypted.</p>
+      <h2>Connect over TCP</h2>
+      <p>Type <code>PING</code>, <code>PUT hello</code>, <code>GET</code> or <code>QUIT</code>. TCP is unencrypted.</p>
     </div>
     <button id="copy-tcp" title="Copy the netcat command" aria-label="Copy the netcat command">
       <span aria-hidden="true">$</span><code>nc rattle.roundtrip.cloud 7000</code>
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10h1"/></svg>
     </button>
   </div>
+  <details id="public-terminal">
+    <summary>Browser terminal <span id="tcp-online" role="status">Checking</span></summary>
+    <p id="public-note">Public file. Anyone can read or replace this message. The diagram above uses a separate room.</p>
+    <form id="public-form">
+      <input id="public-message" aria-label="Public message" placeholder="Enter a public message" maxlength="160" autocomplete="off" required aria-describedby="public-note" />
+      <button class="outline" type="submit" id="write-message">Save &amp; reconnect</button>
+      <button class="outline" type="button" id="read-message">Read file</button>
+    </form>
+    <div id="tcp-console">
+      <div id="traffic" role="log" tabindex="0" aria-label="Live TCP exchanges"></div>
+      <form id="tcp-command">
+        <label for="tcp-input" aria-label="TCP command">›</label>
+        <input id="tcp-input" aria-label="Send one TCP command" maxlength="1024" placeholder="Type PING, GET, PUT hello or QUIT" autocomplete="off" spellcheck="false" required />
+        <button type="submit" aria-label="Send command" title="Send command"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 4v8H3m5-5-5 5 5 5"/></svg></button>
+      </form>
+    </div>
+  </details>
   <div class="tcp-details">
     <div>
-      <h2>What runs inside the Durable Object?</h2>
+      <h2>How B keeps working while A waits</h2>
       <p>Rattle is a Rust-like language with built-in proofs. Its <a href="https://github.com/irvinebroque/rattle/tree/main/rattle/compiler/backend/codegen/emscripten">wasm32-unknown-emscripten backend</a> translates the checked program to C. Emscripten links it with libc and emits WebAssembly.</p>
-      <p>Rattle uses the same file and socket APIs it uses on Linux. Emscripten connects the sockets to Workers TCP and mounts a directory backed by SQLite. When one socket has to wait, JSPI suspends that Wasm instance so another connection can run.</p>
-      <p>The trace shows a subset of POSIX, plus Linux’s <code>epoll_wait</code> and the Durable Object’s <code>storage.sync()</code>. Each demo clears its files afterward. The terminal uses a separate, shared object.</p>
+      <p>Client A sends part of a command. While the server waits for the remaining bytes, JavaScript Promise Integration (JSPI) suspends A’s WebAssembly instance. B can now save a file in the same Durable Object.</p>
+      <p>Emscripten connects the sockets to Workers TCP and mounts a directory backed by SQLite. B writes the file, calls <code>fsync</code> and renames it. The object waits for storage to commit before sending <code>OK</code>. A finishes its command, then C reads the same file in a fresh instance.</p>
       <a class="tcp-blog" href="https://blog.cloudflare.com/rust-workers-emscripten-target/">Read Guy Bedford and Mitch Foley’s post on Rust and Minecraft on Workers ↗</a>
     </div>
     <div id="linux">
       <h2>Compare with Linux</h2>
+      <p>The demo covers a subset of POSIX, Linux’s <code>epoll_wait</code> and the Durable Object’s <code>storage.sync()</code>.</p>
       <p>We compile the same <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/server.rt">server.rt</a> for Linux and test it over TCP. Replay those <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/cases.json">five conversations</a> on Workers and compare the replies byte for byte.</p>
       <button id="run-linux" class="outline">Replay Linux tests</button>
       <span id="linux-status" role="status"></span>
