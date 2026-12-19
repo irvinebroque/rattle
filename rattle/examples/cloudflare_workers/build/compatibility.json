@@ -31,8 +31,9 @@
   },
   {
     "program": "first_programs/generic_search_tree",
-    "result": "check",
-    "detail": "error: can't read /rattle/tests/first_programs/generic_search_tree/src/main.rs: No such file or directory (os error 2)"
+    "bytes": 278929,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 152 B stdout"
   },
   {
     "program": "first_programs/grades",

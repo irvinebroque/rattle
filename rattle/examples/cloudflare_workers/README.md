@@ -102,6 +102,8 @@ The [Rattle adapter](programs/frames.rt) accepts 1–16 members of up to 4,096 c
 
 Run `npm run matrix` to replace [the snapshot](build/compatibility.json), then `npm run build` to publish it in a local preview. [The dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) filters by path and outcome. CI reruns the sweep on each push to `main` and attaches the JSON as `upstream-compatibility`. A deployment serves the snapshot it bundled, not live CI state.
 
+To rerun just one fixture without overwriting the full snapshot, use `npm run matrix -- --out-dir .tools first_programs/generic_search_tree`. Inspect `.tools/compatibility-probe.json` for the result. The runner stops if a source symlink points outside the mounted trees, rather than counting a missing file as a checker failure.
+
 [The runner](scripts/matrix.mjs) discovers `src/main.rt` and `src/main.rs` under `tests/first_programs` and `tests/programs`, including nested programs. It does not enumerate every Bazel variant. It records exclusions, checker/export failures, unsupported lowerings, missing imports, traps, differences and matches separately. A match compares the exit status and output for one fixture in Linux and Node; it does not mean the program runs on Workers. A deliberate panic also counts as a runtime stop, never a match. Use native x86-64 Linux for comparable signal behavior.
 
 The buffered host handles `readv` and `writev` using the guest’s 64-bit Linux buffer layout. CI checks the [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) fixture, including its empty buffers, and supplies the upstream arguments and environment for `inputs/echo` and `inputs/variable`.

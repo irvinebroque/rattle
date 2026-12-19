@@ -21,6 +21,7 @@ if (process.argv[2] === "execute") {
       if (!file.match(/\/src\/main\.(rt|rs)$/)) continue;
       const path = dirname(dirname(file));
       if (selected.size && !selected.has(`${suite}/${path}`)) continue;
+      if (!existsSync(`${root}/${file}`)) throw new Error(`Missing source for ${suite}/${path}. Check the read-only source mounts.`);
       const cwd = mkdtempSync("/tmp/probe-");
       try {
         const result = probe(`${root}/${path}`, cwd);
@@ -32,9 +33,13 @@ if (process.argv[2] === "execute") {
       }
     }
   }
+  for (const name of selected) {
+    if (!rows.some((row) => row.program === name)) throw new Error(`No upstream program named ${name}. Check the suite and path.`);
+  }
   for (const name of [
     "programs/head", "programs/cat", "programs/cat/vectored", "programs/allowing/logs",
     "programs/cp", "programs/inputs/echo", "programs/inputs/variable", "first_programs/bank",
+    "first_programs/generic_search_tree",
   ]) {
     if (selected.size && !selected.has(name)) continue;
     if (!rows.some((row) => row.program === name && row.result === "match")) {

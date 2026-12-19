@@ -4,10 +4,11 @@ usage() {
   echo 'Usage: rattle build --target wasm32 [--native] [--memory-mib N] [--out-dir DIR] CRATE_OR_FILE ...'
   echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
   echo 'Use rattle matrix to compare the upstream program suites with Linux.'
+  echo 'Use rattle matrix --out-dir DIR SUITE/PROGRAM ... for a separate compatibility-probe.json.'
 }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 matrix=0
-if [[ ${1:-} == matrix && $# == 1 ]]; then matrix=1; shift
+if [[ ${1:-} == matrix ]]; then matrix=1; shift
 elif [[ ${1:-} == build && ${2:-} == --target && ${3:-} == wasm32 ]]; then shift 3
 else usage >&2; exit 2; fi
 native=0
@@ -37,6 +38,9 @@ fi
 if (( 10#$memory > 0 )); then printf '%d' "$((10#$memory * 16))" > "$stage/pages"; fi
 names=()
 for input in "$@"; do
+  if [[ $matrix == 1 ]]; then
+    case $input in first_programs/*|programs/*) continue ;; *) usage >&2; exit 2 ;; esac
+  fi
   if [[ -f $input && $input == *.rt ]]; then
     name=$(basename "$input" .rt | tr - _)
     if [[ $input == */src/main.rt ]]; then input=${input%/src/main.rt}; fi
@@ -89,8 +93,9 @@ tar -xzf .tools/wasm-src.tgz -C "$stage/wasm-src" --strip-components=1 \
   mikamika06-rattle-wasm-fda055a/src
 
 if [[ $matrix == 1 ]]; then
-  bash scripts/container.sh "$stage" -c 'node /project/scripts/matrix.mjs'
-  mv "$stage/out/compatibility.json" build/
+  bash scripts/container.sh "$stage" -c 'node /project/scripts/matrix.mjs "$@"' matrix "$@"
+  if [[ $# == 0 ]]; then mv "$stage/out/compatibility.json" build/
+  else mv "$stage/out/compatibility.json" "$out/compatibility-probe.json"; fi
   exit 0
 fi
 bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"

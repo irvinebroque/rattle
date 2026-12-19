@@ -61,6 +61,8 @@ try {
     await page.locator("#suite").click();
     await page.locator("#check-host").click();
     await page.getByText("7 checks passed", { exact: false }).waitFor();
+    await page.locator("#program-list tr").first().waitFor();
+    assert.ok(await page.locator(".report .scroll").evaluate((panel) => panel.scrollWidth <= panel.clientWidth));
     await page.locator("#find").fill("programs/head");
     await page.locator("#outcome").selectOption("match");
     await page.locator("#program-list a").first().waitFor();

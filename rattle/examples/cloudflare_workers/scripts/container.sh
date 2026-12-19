@@ -9,6 +9,7 @@ docker run --rm --platform linux/amd64 --network none --read-only \
   --mount "type=bind,source=$stage,target=/project/.tools,readonly" \
   --mount "type=bind,source=$rattle/compiler,target=/rattle/compiler,readonly" \
   --mount "type=bind,source=$rattle/tests,target=/rattle/tests,readonly" \
+  --mount "type=bind,source=$rattle/third_party/comprehensive-rust,target=/rattle/third_party/comprehensive-rust,readonly" \
   --mount "type=bind,source=$rattle/third_party/rust/compiler/backend/abi/layout,target=/rattle/third_party/rust/compiler/backend/abi/layout,readonly" \
   --mount "type=bind,source=$PWD/scripts,target=/project/scripts,readonly" \
   --mount "type=bind,source=$PWD/src,target=/project/src,readonly" \

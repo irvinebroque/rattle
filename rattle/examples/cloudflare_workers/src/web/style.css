@@ -675,6 +675,30 @@ th:first-child {
   }
 }
 @media (max-width: 760px) {
+  .report table, .report tbody { display: block; }
+  .report thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .report tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .report td { border: 0; padding: 0; }
+  .report td:first-child, .report td:last-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+  .report td:first-child { font-weight: 600; }
   .top {
     height: auto;
     flex-wrap: wrap;
