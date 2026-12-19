@@ -1,159 +1,149 @@
 [
   {
     "program": "first_programs/bank",
-    "bytes": 266427,
+    "bytes": 58559,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 164 B stdout"
   },
   {
     "program": "first_programs/bowling_night",
-    "bytes": 346908,
+    "bytes": 112448,
     "result": "runtime",
     "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/dungeon_crawl",
-    "bytes": 279961,
+    "bytes": 94970,
     "result": "runtime",
     "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/fraction_arithmetic",
-    "bytes": 304402,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 320 B stdout"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/game_of_life",
-    "bytes": 290997,
+    "bytes": 54719,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 429 B stdout"
   },
   {
     "program": "first_programs/generic_search_tree",
-    "bytes": 278929,
+    "bytes": 58939,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 152 B stdout"
   },
   {
     "program": "first_programs/grades",
-    "bytes": 381273,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 297 B stdout"
+    "result": "emit",
+    "detail": "unsupported saturating cast to U32"
   },
   {
     "program": "first_programs/grocery_receipt",
-    "bytes": 399851,
-    "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported saturating cast to U32"
   },
   {
     "program": "first_programs/library_loans",
-    "bytes": 361722,
+    "bytes": 105862,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 393 B stdout"
   },
   {
     "program": "first_programs/life",
-    "bytes": 255690,
+    "bytes": 52991,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 284 B stdout"
   },
   {
     "program": "first_programs/lunar_lander",
-    "bytes": 305396,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 521 B stdout"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/matrix_product",
-    "bytes": 361187,
-    "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/maze",
-    "bytes": 322688,
+    "bytes": 68087,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 157 B stdout"
   },
   {
     "program": "first_programs/maze_solver",
-    "bytes": 305249,
+    "bytes": 59471,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 164 B stdout"
   },
   {
     "program": "first_programs/meter_ring_buffer",
-    "bytes": 337897,
-    "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/prime_explorer",
-    "bytes": 307034,
+    "bytes": 58964,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 393 B stdout"
   },
   {
     "program": "first_programs/rpn",
-    "bytes": 321067,
+    "bytes": 92764,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 259 B stdout"
   },
   {
     "program": "first_programs/search_tree",
-    "bytes": 322825,
+    "bytes": 102779,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 175 B stdout"
   },
   {
     "program": "first_programs/sequences",
-    "bytes": 307519,
+    "bytes": 59240,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 360 B stdout"
   },
   {
     "program": "first_programs/settings_parser",
-    "bytes": 309186,
+    "bytes": 95113,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 211 B stdout"
   },
   {
     "program": "first_programs/shape_report",
-    "bytes": 303544,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 229 B stdout"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/shapes",
-    "bytes": 297031,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 220 B stdout"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/tic_tac_toe",
-    "bytes": 264568,
+    "bytes": 53985,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 204 B stdout"
   },
   {
     "program": "first_programs/todo",
-    "bytes": 320704,
+    "bytes": 102591,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 239 B stdout"
   },
   {
     "program": "first_programs/weekly_timesheet",
-    "bytes": 349913,
-    "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/word_frequency",
-    "bytes": 383540,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 267 B stdout"
+    "result": "emit",
+    "detail": "unsupported floating point"
   },
   {
     "program": "programs/allocator/app",
@@ -167,43 +157,41 @@
   },
   {
     "program": "programs/allowing/fallible",
-    "bytes": 276045,
-    "result": "match",
-    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+    "result": "emit",
+    "detail": "program.c:23760:4: error: assigning to 'B40' from incompatible type 'unsigned long long'"
   },
   {
     "program": "programs/allowing/frugal",
-    "bytes": 1271,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/growing",
-    "bytes": 198164,
-    "result": "match",
-    "detail": "Linux 0, Wasm 0 · 0 B stdout"
+    "result": "emit",
+    "detail": "program.c:5212:4: error: assigning to 'B256' from incompatible type 'unsigned long long'"
   },
   {
     "program": "programs/allowing/jumping",
-    "bytes": 3957,
+    "bytes": 326,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/allowing/library",
-    "bytes": 254119,
+    "bytes": 47513,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/listed",
-    "bytes": 195356,
+    "bytes": 35700,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/logs",
-    "bytes": 2137,
+    "bytes": 292,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
@@ -214,25 +202,25 @@
   },
   {
     "program": "programs/allowing/marked",
-    "bytes": 1270,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/reading",
-    "bytes": 54532,
+    "bytes": 31701,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing",
-    "bytes": 189150,
+    "bytes": 34994,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 6 B stdout"
   },
   {
     "program": "programs/allowing/system",
-    "bytes": 259732,
+    "bytes": 50010,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
@@ -243,19 +231,19 @@
   },
   {
     "program": "programs/assembly/avx512",
-    "bytes": 227146,
+    "bytes": 44477,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 65 B stdout"
   },
   {
     "program": "programs/assembly/avx512_copies",
-    "bytes": 248942,
+    "bytes": 51633,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 109 B stdout"
   },
   {
     "program": "programs/assembly/avx512_instructions",
-    "bytes": 1511,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
@@ -297,7 +285,7 @@
   {
     "program": "programs/blocks",
     "result": "emit",
-    "detail": "blocks::main::closure-1::async-block::future::impl-Future::poll: coroutines are outside v0"
+    "detail": "See compiler log"
   },
   {
     "program": "programs/boxes",
@@ -307,25 +295,24 @@
   {
     "program": "programs/cancel",
     "result": "emit",
-    "detail": "cancel::take_two::future::impl-Future::poll: coroutines are outside v0"
+    "detail": "See compiler log"
   },
   {
     "program": "programs/cat",
-    "bytes": 3716,
+    "bytes": 430,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 1347 B stdout"
   },
   {
     "program": "programs/cat/vectored",
-    "bytes": 51366,
+    "bytes": 31847,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 2580 B stdout"
   },
   {
     "program": "programs/cells",
-    "bytes": 188491,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/chosen",
@@ -334,39 +321,35 @@
   },
   {
     "program": "programs/counter",
-    "bytes": 181590,
-    "result": "runtime",
-    "detail": "Linux 200, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/cp/named",
-    "bytes": 199584,
+    "bytes": 41134,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
   {
     "program": "programs/cp",
-    "bytes": 180397,
+    "bytes": 35242,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
   {
     "program": "programs/dekker",
-    "bytes": 164304,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/branch",
-    "bytes": 168806,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/cache",
-    "bytes": 169453,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/chain",
@@ -375,15 +358,13 @@
   },
   {
     "program": "programs/destructors/counted",
-    "bytes": 167125,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/detached",
-    "bytes": 166091,
-    "result": "runtime",
-    "detail": "Linux 100, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/diamond/top",
@@ -392,9 +373,8 @@
   },
   {
     "program": "programs/destructors/initial",
-    "bytes": 174580,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/late",
@@ -408,21 +388,18 @@
   },
   {
     "program": "programs/destructors/layouts",
-    "bytes": 169982,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/merging",
-    "bytes": 53220,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/nested",
-    "bytes": 51746,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/destructors/uses/buffer",
@@ -431,7 +408,7 @@
   },
   {
     "program": "programs/ended",
-    "bytes": 22947,
+    "bytes": 6223,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 1 B stdout"
   },
@@ -452,19 +429,18 @@
   },
   {
     "program": "programs/forks",
-    "bytes": 163587,
-    "result": "runtime",
-    "detail": "Linux 3, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/head",
-    "bytes": 195319,
+    "bytes": 35224,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 11 B stdout"
   },
   {
     "program": "programs/hello",
-    "bytes": 293675,
+    "bytes": 103795,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 6 B stdout"
   },
@@ -480,19 +456,19 @@
   },
   {
     "program": "programs/importing",
-    "bytes": 1304,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/inputs/echo",
-    "bytes": 174637,
+    "bytes": 32917,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 15 B stdout"
   },
   {
     "program": "programs/inputs/variable",
-    "bytes": 6727,
+    "bytes": 8113,
     "result": "match",
     "detail": "Linux 102, Wasm 102 · 0 B stdout"
   },
@@ -503,7 +479,7 @@
   },
   {
     "program": "programs/keyed/bank",
-    "bytes": 4857,
+    "bytes": 520,
     "result": "match",
     "detail": "Linux 8, Wasm 8 · 0 B stdout"
   },
@@ -514,15 +490,13 @@
   },
   {
     "program": "programs/keyed/in_order",
-    "bytes": 171453,
-    "result": "runtime",
-    "detail": "Linux 12, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/keyed/oneshot",
-    "bytes": 163726,
-    "result": "runtime",
-    "detail": "Linux 8, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/later/app",
@@ -546,7 +520,7 @@
   },
   {
     "program": "programs/levels/claim",
-    "bytes": 1217,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
@@ -562,25 +536,25 @@
   },
   {
     "program": "programs/levels/printing",
-    "bytes": 2064,
+    "bytes": 250,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 2 B stdout"
   },
   {
     "program": "programs/levels/specs",
-    "bytes": 1400,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/linear/emptied",
-    "bytes": 203061,
+    "bytes": 33574,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/linear",
-    "bytes": 169077,
+    "bytes": 30189,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
@@ -621,26 +595,24 @@
   },
   {
     "program": "programs/local",
-    "bytes": 163267,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/macros",
-    "bytes": 1633,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 20, Wasm 20 · 0 B stdout"
   },
   {
     "program": "programs/migrating",
     "result": "emit",
-    "detail": "migrating::relay::future::impl-Future::poll: coroutines are outside v0"
+    "detail": "See compiler log"
   },
   {
     "program": "programs/mutex",
-    "bytes": 249354,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/noting",
@@ -649,7 +621,7 @@
   },
   {
     "program": "programs/operations",
-    "bytes": 1321,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
@@ -660,7 +632,7 @@
   },
   {
     "program": "programs/orders/rivals",
-    "bytes": 1480,
+    "bytes": 207,
     "result": "match",
     "detail": "Linux 121, Wasm 121 · 0 B stdout"
   },
@@ -676,9 +648,8 @@
   },
   {
     "program": "programs/printers",
-    "bytes": 165700,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/quadratic/solve",
@@ -697,37 +668,36 @@
   },
   {
     "program": "programs/reopen",
-    "bytes": 173179,
-    "result": "runtime",
-    "detail": "Linux 0, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/replace/durable",
-    "bytes": 179556,
+    "bytes": 34667,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 4096 B out"
   },
   {
     "program": "programs/replace",
-    "bytes": 174017,
+    "bytes": 34518,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 1 B out"
   },
   {
     "program": "programs/reports/never",
-    "bytes": 7155,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/reports",
-    "bytes": 6924,
+    "bytes": 1062,
     "result": "runtime",
     "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "programs/save",
-    "bytes": 172145,
+    "bytes": 33185,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
@@ -748,79 +718,77 @@
   },
   {
     "program": "programs/showing",
-    "bytes": 205214,
+    "bytes": 37969,
     "result": "match",
     "detail": "Linux 0, Wasm 0 · 6 B stdout"
   },
   {
     "program": "programs/steps/gauges",
-    "bytes": 41870,
+    "bytes": 28792,
     "result": "match",
     "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/steps/natives",
-    "bytes": 47207,
+    "bytes": 29471,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/steps/payloads",
-    "bytes": 159836,
+    "bytes": 28885,
     "result": "match",
     "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/steps",
-    "bytes": 40996,
+    "bytes": 26849,
     "result": "match",
     "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/steps/twins",
-    "bytes": 2964,
-    "result": "match",
-    "detail": "Linux 3, Wasm 3 · 0 B stdout"
+    "result": "emit",
+    "detail": "unsupported statement WithWitness(Copy(23), ItemId { hash: 10193761772835966206 }, [Part(15, 0), Part(15, 1), Part(15, 2"
   },
   {
     "program": "programs/text",
-    "bytes": 256073,
+    "bytes": 54228,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/tied",
-    "bytes": 163304,
-    "result": "runtime",
-    "detail": "Linux 42, Wasm trap"
+    "result": "emit",
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/triples/closure_specs",
-    "bytes": 1552,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 5, Wasm 5 · 0 B stdout"
   },
   {
     "program": "programs/triples/marks/conditions",
-    "bytes": 1511,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/triples/marks",
-    "bytes": 1743,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/triples/reports",
-    "bytes": 204663,
+    "bytes": 39192,
     "result": "match",
     "detail": "Linux 8, Wasm 8 · 0 B stdout"
   },
   {
     "program": "programs/triples",
-    "bytes": 1337,
+    "bytes": 206,
     "result": "match",
     "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },

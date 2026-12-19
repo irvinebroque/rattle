@@ -27,15 +27,6 @@
     "digest": null
   },
   {
-    "program": "first_programs/fraction_arithmetic",
-    "file": "first_programs__fraction_arithmetic.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "e3e18040b133930205de362d6acf82d12e5a9b0e50481efbbebc745a101b0359"
-  },
-  {
     "program": "first_programs/game_of_life",
     "file": "first_programs__game_of_life.wasm",
     "args": [],
@@ -52,24 +43,6 @@
     "stdin": "",
     "status": 0,
     "digest": "742ce19a4f1a55ebbab9d8ce7ac175860a9123109b3966daca59218276241ce4"
-  },
-  {
-    "program": "first_programs/grades",
-    "file": "first_programs__grades.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "9c46268722561214408f4fa20dd19840520b5810452d40194e7ec280ed17b5f5"
-  },
-  {
-    "program": "first_programs/grocery_receipt",
-    "file": "first_programs__grocery_receipt.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": null,
-    "digest": null
   },
   {
     "program": "first_programs/library_loans",
@@ -90,24 +63,6 @@
     "digest": "f33b832fd5a711a1be14d5ce84355eee9765c8afdbe1113adeaf23677f1189c6"
   },
   {
-    "program": "first_programs/lunar_lander",
-    "file": "first_programs__lunar_lander.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "6e8ae207674985ac0172ce948a0182b39f5578c8f4740e7a82659c8e7f5ee1eb"
-  },
-  {
-    "program": "first_programs/matrix_product",
-    "file": "first_programs__matrix_product.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": null,
-    "digest": null
-  },
-  {
     "program": "first_programs/maze",
     "file": "first_programs__maze.wasm",
     "args": [],
@@ -124,15 +79,6 @@
     "stdin": "",
     "status": 0,
     "digest": "fb035747c3fc124b6ef8d9cf761debcb8b5d6e09bab7f77061fcf79623d86726"
-  },
-  {
-    "program": "first_programs/meter_ring_buffer",
-    "file": "first_programs__meter_ring_buffer.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": null,
-    "digest": null
   },
   {
     "program": "first_programs/prime_explorer",
@@ -180,24 +126,6 @@
     "digest": "565dc056a76b345fb65ec93a203443b1ffda91787572a82a69218489c1982b48"
   },
   {
-    "program": "first_programs/shape_report",
-    "file": "first_programs__shape_report.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "5207febc5934efeb685b1996f8fb7e70bc87aa680831d3efe1bd23d5eff4d5e2"
-  },
-  {
-    "program": "first_programs/shapes",
-    "file": "first_programs__shapes.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "00cc88035da74b130cfead87107975f694a0096b1d60b410bfe518d37d3d04aa"
-  },
-  {
     "program": "first_programs/tic_tac_toe",
     "file": "first_programs__tic_tac_toe.wasm",
     "args": [],
@@ -216,48 +144,12 @@
     "digest": "f3454140a9105e1a310977b1441575d2e082cff53a0e05388b81ad1902046a3f"
   },
   {
-    "program": "first_programs/weekly_timesheet",
-    "file": "first_programs__weekly_timesheet.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": null,
-    "digest": null
-  },
-  {
-    "program": "first_programs/word_frequency",
-    "file": "first_programs__word_frequency.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "b2621994c1bb5264bb9d96403a89f82c3c6f76cd9d3c49d7d953f2561f986503"
-  },
-  {
-    "program": "programs/allowing/fallible",
-    "file": "programs__allowing__fallible.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/allowing/frugal",
     "file": "programs__allowing__frugal.wasm",
     "args": [],
     "variables": {},
     "stdin": "",
     "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/allowing/growing",
-    "file": "programs__allowing__growing.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
@@ -378,24 +270,6 @@
     "digest": "36c770f997a8e187f297e36d0f9740650ca28913839a43cf00634564643bf805"
   },
   {
-    "program": "programs/cells",
-    "file": "programs__cells.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/counter",
-    "file": "programs__counter.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 200,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/cp/named",
     "file": "programs__cp__named.wasm",
     "args": [
@@ -417,87 +291,6 @@
     "digest": "627cf9ab65cdb44223950fceac12e3049ea33ed4ccdd210b17d70054a1455203"
   },
   {
-    "program": "programs/dekker",
-    "file": "programs__dekker.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/branch",
-    "file": "programs__destructors__branch.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/cache",
-    "file": "programs__destructors__cache.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/counted",
-    "file": "programs__destructors__counted.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/detached",
-    "file": "programs__destructors__detached.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 100,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/initial",
-    "file": "programs__destructors__initial.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/layouts",
-    "file": "programs__destructors__layouts.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/merging",
-    "file": "programs__destructors__merging.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/destructors/nested",
-    "file": "programs__destructors__nested.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/ended",
     "file": "programs__ended.wasm",
     "args": [],
@@ -505,15 +298,6 @@
     "stdin": "",
     "status": 0,
     "digest": "3d9fb5bd2f05714cb9cfa14baef90cf3fe9a0e31d70ac4b09f5a950ee4aa31d4"
-  },
-  {
-    "program": "programs/forks",
-    "file": "programs__forks.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 3,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
     "program": "programs/head",
@@ -577,24 +361,6 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
-    "program": "programs/keyed/in_order",
-    "file": "programs__keyed__in_order.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 12,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/keyed/oneshot",
-    "file": "programs__keyed__oneshot.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 8,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/levels/claim",
     "file": "programs__levels__claim.wasm",
     "args": [],
@@ -640,15 +406,6 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
-    "program": "programs/local",
-    "file": "programs__local.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/macros",
     "file": "programs__macros.wasm",
     "args": [],
@@ -656,15 +413,6 @@
     "stdin": "",
     "status": 20,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/mutex",
-    "file": "programs__mutex.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "61a8a0f0d79b503139fd258be1d32eda7b0d3672ec4eee5f19646915d318cf6b"
   },
   {
     "program": "programs/operations",
@@ -683,24 +431,6 @@
     "stdin": "",
     "status": 121,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/printers",
-    "file": "programs__printers.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "a1bf96cfa8e08ad5cb3ef2f2750d0ccd6b79e004b5035632dfdd691e829eab32"
-  },
-  {
-    "program": "programs/reopen",
-    "file": "programs__reopen.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 0,
-    "digest": "aa70ee1c5ac202b21acb24a49d103a384024b09e169ed900d145c8c485727f46"
   },
   {
     "program": "programs/replace/durable",
@@ -793,26 +523,8 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
-    "program": "programs/steps/twins",
-    "file": "programs__steps__twins.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 3,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
     "program": "programs/text",
     "file": "programs__text.wasm",
-    "args": [],
-    "variables": {},
-    "stdin": "",
-    "status": 42,
-    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
-  },
-  {
-    "program": "programs/tied",
-    "file": "programs__tied.wasm",
     "args": [],
     "variables": {},
     "stdin": "",
