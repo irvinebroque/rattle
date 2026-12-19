@@ -48,6 +48,14 @@ try {
     assert.match(source, /TcpListener::bind/);
     assert.equal(await page.locator("#copy-tcp code").textContent(), "nc rattle.roundtrip.cloud 7000");
     assert.equal(await page.locator(".tcp-blog").getAttribute("href"), "https://blog.cloudflare.com/rust-workers-emscripten-target/");
+    if (viewport.width === 390) {
+      for (const width of [320, 768, 1024, viewport.width]) {
+        await page.setViewportSize({ ...viewport, width });
+        await checkWidth();
+        assert.ok(await page.locator("#tcp-source").evaluate(panel => panel.scrollHeight <= panel.clientHeight),
+          `The Rattle excerpt should fit at ${width}px`);
+      }
+    }
     if (server) {
       const value = "Hello over TCP 🦀 <test>";
       await page.locator("#message").fill(value);

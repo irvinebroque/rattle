@@ -140,6 +140,9 @@
 .tcp-details { padding-top: 30px; }
 .tcp-details p { max-width: 82ch; margin-top: 9px; }
 .tcp-blog { display: inline-block; color: #b6400b; font-weight: 560; margin-top: 14px; font-size: 15px; }
+@media (min-width: 641px) and (max-width: 1160px) {
+  #tcp-source .line { line-height: 1.45; }
+}
 @media(max-width: 1000px) {
   #message-form { padding: 24px; }
   .top { gap: 20px; }
@@ -190,6 +193,8 @@
   .tcp-connection { font-size: 11px; }
 }
 @media(max-width: 370px) {
+  .brand span { display: none; }
+  .tcp-right { height: 486px; }
   #server-title { font-size: 9vw; }
   #message-form { padding: 16px; }
   .message-actions button { padding: 10px; }
