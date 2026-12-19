@@ -56,9 +56,19 @@ try {
           `The Rattle excerpt should fit at ${width}px`);
       }
     }
+    const value = "Hello over TCP 🦀 <test>";
+    await page.locator("#message").fill(value);
+    await page.locator("#run-posix").click();
+    await page.locator("#trace-result.verified").waitFor();
+    assert.match(await page.locator("#trace-result").innerText(), new RegExp(Buffer.byteLength(value) + " bytes matched"));
+    assert.deepEqual(await page.locator(".trace-step .client").allTextContents(), ["A", "B", "A", "C"]);
+    assert.equal(await page.locator(".trace-step div").last().textContent(), "VALUE " + value);
+    assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG"]);
+    await page.locator(".trace-log summary").click();
+    const calls = await page.locator(".trace-log").innerText();
+    assert.match(calls, /epoll_wait[\s\S]*fsync[\s\S]*rename\(next, page\)[\s\S]*storage.sync[\s\S]*open\(page\)/);
+    await checkWidth();
     if (server) {
-      const value = "Hello over TCP 🦀 <test>";
-      await page.locator("#message").fill(value);
       await page.locator("#write-message").click();
       await page.locator(".tcp-saved").waitFor();
       assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG", "OK", "VALUE " + value]);
@@ -72,6 +82,11 @@ try {
     assert.equal(await page.locator(".tcp-in").last().textContent(), "PONG");
     await page.locator("#show-source").click();
     await page.locator("#tcp-source").waitFor();
+    await checkWidth();
+    await page.locator("#run-linux").click();
+    await page.locator("#linux-status").filter({ hasText: "5 of 5 matched" }).waitFor();
+    await page.locator("#linux-results summary").first().click();
+    assert.match(await page.locator("#linux-results details").first().innerText(), /Workers ← .*VALUE apple/);
     await checkWidth();
     await navigate("#play");
     const slider = page.locator("#direction");

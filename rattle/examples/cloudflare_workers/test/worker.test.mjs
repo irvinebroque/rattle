@@ -397,3 +397,44 @@ test("the demo sends a bounded line over TCP and opens a fresh connection to rea
     assert.equal(await (await submit("GET")).text(), "VALUE " + value + "\n");
   }
 });
+
+test("the POSIX demo traces real overlapping clients in isolated rooms", async () => {
+  const endpoint = "/api/posix";
+  const submit = body => send({ method: "POST", body }, endpoint);
+  assert.equal((await send({}, endpoint)).status, 405);
+  assert.equal((await send({ method: "POST", headers: { Origin: "https://other.invalid" }, body: "test" }, endpoint)).status, 403);
+  for (const input of ["", "GET\nQUIT", "a\x00b", Uint8Array.of(0xff)]) {
+    assert.equal((await submit(input)).status, 400);
+  }
+  assert.equal((await submit("x".repeat(641))).status, 413);
+  const shared = async () => (await send({ method: "POST", body: "GET" }, "/api/tcp")).text();
+  const before = process.env.RATTLE_WORKER_URL ? undefined : await shared();
+  await Promise.all(["test 🦀", "🦀".repeat(160)].map(async value => {
+    const response = await submit(value);
+    assert.equal(response.status, 200);
+    const { passed, checks, bytes, replies, events } = await response.json();
+    assert.equal(passed, true, JSON.stringify(checks));
+    assert.deepEqual(checks, { sockets: true, missing: true, overlap: true, publish: true, reopen: true, replies: true });
+    assert.equal(bytes, Buffer.byteLength(value));
+    assert.deepEqual(replies, { initial: "EMPTY\n", publish: "OK\nBYE\n", resume: "VALUE " + value + "\nBYE\n", reopen: "VALUE " + value + "\nBYE\n" });
+    const sequence = events.filter(e => e.session === 2 && ["open", "write", "fsync", "rename", "storage.sync"].includes(e.call));
+    assert.deepEqual(sequence.map(e => e.call), ["open", "write", "fsync", "rename", "storage.sync"]);
+    assert.equal(sequence[1].result, bytes);
+    assert.equal(sequence[3].path, "next");
+    assert.equal(sequence[3].to, "page");
+    assert.equal(events.filter(e => e.call === "accept").length, 3);
+    assert.equal(events.filter(e => e.call === "open" && e.path === "page" && e.result >= 0).length, 2);
+  }));
+  if (before !== undefined) assert.equal(await shared(), before);
+});
+
+test("the homepage replays the same TCP transcripts as native Linux", async () => {
+  const url = "/api/posix/linux";
+  assert.equal((await send({}, url)).status, 405);
+  const response = await send({ method: "POST" }, url);
+  assert.equal(response.status, 200);
+  const cases = JSON.parse(readFileSync("server/cases.json"));
+  assert.deepEqual(await response.json(), cases.map(([request, expected]) => ({
+    request, expected, actual: expected, passed: true,
+  })));
+});

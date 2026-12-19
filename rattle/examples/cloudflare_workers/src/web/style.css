@@ -743,9 +743,17 @@ th:first-child {
   padding: 7px 0;
   color: var(--sub);
 }
-#causes button { text-align: left; color: var(--ink); font-weight: 560; }
-#causes button:hover, #causes button:focus-visible { text-decoration: underline; }
-#causes button[aria-pressed="true"] { color: #ae400c; }
+#causes button {
+  text-align: left;
+  color: var(--ink);
+  font-weight: 560;
+  text-decoration: underline var(--line);
+  text-underline-offset: 4px;
+}
+#causes button:hover, #causes button:focus-visible, #causes button[aria-pressed="true"] {
+  color: #ae400c;
+  text-decoration-color: currentColor;
+}
 @media (max-width: 650px) {
   #causes li { grid-template-columns: 1fr; gap: 3px; }
 }

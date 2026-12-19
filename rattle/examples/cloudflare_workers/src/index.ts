@@ -1,5 +1,6 @@
 import ingress from "../server/worker";
 import { tcpExchange } from "./tcp";
+import { runExperiment } from "./experiment";
 import cat from "../build/cat.wasm";
 import head from "../build/head.wasm";
 import adler32 from "../build/adler32.wasm";
@@ -131,6 +132,8 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === "/api/posix") return runExperiment(request, ctx, "trace");
+    if (path === "/api/posix/linux") return runExperiment(request, ctx, "linux");
     if (path === "/api/tcp") return tcpExchange(request, ctx);
     if (path === "/api/editions") return editions(request, ctx);
     if (path === "/api/compatibility/workers") return replay(request);

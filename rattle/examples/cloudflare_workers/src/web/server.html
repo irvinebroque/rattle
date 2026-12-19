@@ -2,7 +2,7 @@
   <div class="intro">
     <div>
       <h1 id="server-title">Rattle on Cloudflare Workers<span>.</span></h1>
-      <p>A live TCP server written in <a href="https://github.com/anthropics/rattle">Rattle</a> and compiled to WebAssembly with Emscripten.</p>
+      <p>Try POSIX file and socket calls in a live <a href="https://github.com/anthropics/rattle">Rattle</a> server compiled to WebAssembly with Emscripten.</p>
     </div>
   </div>
   <div class="tcp-demo">
@@ -62,16 +62,20 @@
         </svg>
       </div>
       <form id="message-form">
-        <h2><label for="message">Save a message</label></h2>
-        <p>The first TCP connection writes a file in a Durable Object. A second connection reads it back.</p>
-        <input id="message" value="Hello from Rattle!" autocomplete="off" maxlength="160" required aria-describedby="public-note" />
+        <h2>One file, three TCP clients</h2>
+        <p>One client waits while another saves your message. A third opens the file in a fresh WebAssembly instance.</p>
+        <input id="message" aria-label="Message to save" value="Hello from Rattle!" autocomplete="off" maxlength="160" required aria-describedby="demo-note" />
         <div class="message-actions">
-          <button class="primary" type="submit" id="write-message">Save &amp; reconnect
+          <button class="primary" type="submit" id="run-posix">Run POSIX demo
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
           </button>
-          <button class="outline" type="button" id="read-message">Read file</button>
+          <span id="demo-note">Isolated run</span>
         </div>
-        <p id="public-note">Public file. Anyone can read or replace the message.</p>
+        <div class="public-file">
+          <p id="public-note">Public file · Anyone can read or replace it.</p>
+          <button type="button" id="write-message" aria-describedby="public-note">Save &amp; reconnect</button>
+          <button type="button" id="read-message">Read file</button>
+        </div>
       </form>
     </div>
     <div class="tcp-right">
@@ -79,10 +83,17 @@
         <button id="show-source" aria-pressed="true" aria-controls="tcp-code">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 1 10l4 5m10-10 4 5-4 5M12 3 8 17"/></svg> server.rt
         </button>
+        <button id="show-trace" aria-pressed="false" aria-controls="tcp-trace">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 11h4l2-7 4 12 2-5h4"/></svg> Trace
+        </button>
         <button id="show-log" aria-pressed="false" aria-controls="tcp-console">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 4 6 6-6 6m7 0h7"/></svg> Terminal
         </button>
         <span id="tcp-online" role="status">Checking</span>
+      </div>
+      <div id="tcp-trace" tabindex="0" aria-label="Live file and socket trace" hidden>
+        <div id="trace-result" role="status">Run the POSIX demo to see the calls from all three connections.</div>
+        <div id="trace-body"></div>
       </div>
       <div id="tcp-console" hidden>
         <div id="traffic" role="log" tabindex="0" aria-label="Live TCP exchanges"></div>
@@ -101,7 +112,7 @@
   <div class="tcp-access">
     <div>
       <h2>Connect from your terminal</h2>
-      <p>Run netcat, then type <code>PING</code>, <code>PUT hello</code>, <code>GET</code> or <code>QUIT</code>. TCP is unencrypted.</p>
+      <p>Use the public file over netcat. Type <code>PING</code>, <code>PUT hello</code>, <code>GET</code> or <code>QUIT</code>. TCP is unencrypted.</p>
     </div>
     <button id="copy-tcp" title="Copy the netcat command" aria-label="Copy the netcat command">
       <span aria-hidden="true">$</span><code>nc rattle.roundtrip.cloud 7000</code>
@@ -109,9 +120,19 @@
     </button>
   </div>
   <div class="tcp-details">
-    <h2>How it works</h2>
-    <p>Rattle is a Rust-like language with built-in proofs. Its <a href="https://github.com/irvinebroque/rattle/tree/main/rattle/compiler/backend/codegen/emscripten">wasm32-unknown-emscripten backend</a> translates the checked program to C. Emscripten links it with libc and emits WebAssembly.</p>
-    <p>Inside a Cloudflare Durable Object, WebAssembly can pause while it waits for a client. Other connections keep running. SQLite stores the file so it survives a restart.</p>
-    <a class="tcp-blog" href="https://blog.cloudflare.com/rust-workers-emscripten-target/">Read Guy Bedford and Mitch Foley’s post on Rust and Minecraft on Workers ↗</a>
+    <div>
+      <h2>What runs inside the Durable Object?</h2>
+      <p>Rattle is a Rust-like language with built-in proofs. Its <a href="https://github.com/irvinebroque/rattle/tree/main/rattle/compiler/backend/codegen/emscripten">wasm32-unknown-emscripten backend</a> translates the checked program to C. Emscripten links it with libc and emits WebAssembly.</p>
+      <p>Rattle uses the same file and socket APIs it uses on Linux. Emscripten connects the sockets to Workers TCP and mounts a directory backed by SQLite. When one socket has to wait, JSPI suspends that Wasm instance so another connection can run.</p>
+      <p>The trace shows a subset of POSIX, plus Linux’s <code>epoll_wait</code> and the Durable Object’s <code>storage.sync()</code>. Each demo clears its files afterward. The terminal uses a separate, shared object.</p>
+      <a class="tcp-blog" href="https://blog.cloudflare.com/rust-workers-emscripten-target/">Read Guy Bedford and Mitch Foley’s post on Rust and Minecraft on Workers ↗</a>
+    </div>
+    <div id="linux">
+      <h2>Compare with Linux</h2>
+      <p>We compile the same <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/server.rt">server.rt</a> for Linux and test it over TCP. Replay those <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/cases.json">five conversations</a> on Workers and compare the replies byte for byte.</p>
+      <button id="run-linux" class="outline">Replay Linux tests</button>
+      <span id="linux-status" role="status"></span>
+      <div id="linux-results"></div>
+    </div>
   </div>
 </section>

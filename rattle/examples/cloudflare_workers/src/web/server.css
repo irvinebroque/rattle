@@ -41,7 +41,7 @@
     100% { opacity: 0; transform: translateX(0); }
   }
 }
-#message-form { padding: 26px 32px 27px; }
+#message-form { padding: 23px 32px; }
 #message-form h2 { font-size: 23px; font-weight: 640; }
 #message-form p, .tcp-access p { font-size: 15px; line-height: 1.55; margin-top: 6px; }
 #message {
@@ -52,11 +52,14 @@
   box-shadow: inset 0 1px 2px #182c3410;
   background: #fcfcfb;
   padding: 11px 14px;
-  margin: 19px 0 13px;
+  margin: 16px 0 12px;
   font: 15px/1.55 var(--mono);
 }
-.message-actions { display: flex; gap: 10px; }
-#message-form #public-note { font-size: 13px; margin-top: 14px; }
+.message-actions { display: flex; align-items: center; gap: 16px; }
+#demo-note, #message-form #public-note { font-size: 13px; color: var(--sub); }
+.public-file { border-top: 1px solid #e9eae6; padding-top: 9px; margin-top: 21px; }
+.public-file button { color: #394341; font-weight: 560; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; margin: 5px 16px 0 0; }
+.public-file button:hover { color: #bf4109; }
 #server button svg {
   width: 18px;
   height: 18px;
@@ -88,8 +91,24 @@
 #tcp-online::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ffa276; }
 #tcp-online.live::before { background: #62d6a9; box-shadow: 0 0 0 4px #72d2ab13; }
 #tcp-console, #tcp-code { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-#traffic, #tcp-source { flex: 1 1 0; height: 0; overflow: auto; scrollbar-color: #4e555a transparent; }
-#traffic { padding: 23px 26px; }
+#traffic, #tcp-source, #tcp-trace { flex: 1 1 0; height: 0; overflow: auto; scrollbar-color: #4e555a transparent; }
+#traffic, #tcp-trace { padding: 23px 26px; }
+#tcp-trace { min-height: 0; overflow-wrap: anywhere; }
+#trace-result { font-size: 14px; color: #b6c2c9; }
+#trace-result.verified { color: #84e7bd; }
+#trace-result.unverified { color: #ffad7b; }
+.trace-step { position: relative; margin: 20px 0; padding-left: 36px; }
+.trace-step .client { position: absolute; left: 0; width: 24px; text-align: center; line-height: 24px; font-size: 13px; background: #353c41; border-radius: 6px; color: #ffad7b; }
+.trace-step strong { font: 560 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.trace-step div { color: #acb9c1; margin-top: 3px; font-size: 13px; white-space: pre-wrap; unicode-bidi: plaintext; }
+.trace-step:nth-child(n+3) div { color: #84e7bd; }
+.trace-log { border-color: var(--border); padding-bottom: 0; font-size: 13px; }
+.trace-log summary { color: #ffad7b; }
+.trace-log summary:hover { color: white; }
+.trace-log[open] summary { margin-bottom: 9px; }
+.trace-log div { display: flex; gap: 16px; padding: 4px 0; }
+.trace-log span { color: #ffad7b; }
+.trace-log code { font: inherit; }
 .exchange + .exchange { margin-top: 21px; }
 .tcp-connection { font-size: 12px; color: #a7b3ba; margin-bottom: 7px; gap: 11px; }
 .tcp-connection::after { content: ""; height: 1px; flex: 1; background: var(--border); }
@@ -137,7 +156,14 @@
 #copy-tcp svg { margin-left: 27px; color: #515756; }
 #copy-tcp.copied svg { display: none; }
 #copy-tcp.copied:after { content: "✓"; color: var(--green); width: 45px; text-align: right; }
-.tcp-details { padding-top: 30px; }
+.tcp-details { padding-top: 30px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 5%; overflow-wrap: anywhere; }
+.tcp-details code { font-size: .9em; }
+#run-linux { margin: 18px 12px 14px 0; }
+#linux-status { display: inline-block; color: var(--green); font-size: 14px; margin-bottom: 12px; }
+#linux-status.failure, #linux-results .failure { color: #a13c18; }
+#linux-results details { padding: 10px 0; }
+#linux-results summary span { color: var(--green); float: right; font: 13px/1.6 var(--mono); }
+#linux-results code { display: block; margin-top: 9px; color: var(--sub); }
 .tcp-details p { max-width: 82ch; margin-top: 9px; }
 .tcp-blog { display: inline-block; color: #b6400b; font-weight: 560; margin-top: 14px; font-size: 15px; }
 @media (min-width: 641px) and (max-width: 1160px) {
@@ -164,6 +190,7 @@
   .tcp-bar button { height: 49px; }
   #traffic { padding: 17px 20px; }
   #tcp-command { padding: 12px 17px; }
+  .tcp-details { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .tcp-access { flex-direction: column; align-items: flex-start; padding: 25px 0; gap: 16px; }
   #copy-tcp { max-width: 100%; padding: 12px; gap: 8px; }
   #copy-tcp svg { margin-left: 4px; }
@@ -185,7 +212,13 @@
   #tcp-command { font-size: 12px; gap: 8px; }
   #message, #tcp-input { font-size: 16px; }
   #tcp-input::placeholder { font-size: 12px; }
-  #message-form #public-note { margin-top: 12px; font-size: 12px; }
+  .tcp-bar button svg { display: none; }
+  .public-file { margin-top: 16px; padding-top: 4px; }
+  #demo-note, #message-form #public-note { font-size: 12px; }
+  #tcp-trace { padding: 15px; }
+  .trace-step { margin: 15px 0; padding-left: 31px; }
+  .trace-step strong { font-size: 14px; }
+  .trace-step div, .trace-log { font-size: 12px; }
   .message-actions button { padding: 11px 14px; gap: 6px; font-size: 13px; }
   #traffic { padding: 15px; }
   .tcp-out, .tcp-in { font-size: 14px; }
@@ -198,5 +231,6 @@
   #server-title { font-size: 9vw; }
   #message-form { padding: 16px; }
   .message-actions button { padding: 10px; }
-  .tcp-bar button svg { display: none; }
+  .tcp-bar { gap: 9px; padding: 0 10px; }
+  .tcp-bar button, #tcp-online { font-size: 11px; }
 }

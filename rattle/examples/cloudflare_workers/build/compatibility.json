@@ -9,13 +9,13 @@
     "program": "first_programs/bowling_night",
     "bytes": 112448,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/dungeon_crawl",
     "bytes": 94970,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/fraction_arithmetic",
@@ -43,8 +43,9 @@
   },
   {
     "program": "first_programs/grocery_receipt",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 144395,
+    "result": "runtime",
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/library_loans",
@@ -68,7 +69,7 @@
     "program": "first_programs/matrix_product",
     "bytes": 131536,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/maze",
@@ -86,7 +87,7 @@
     "program": "first_programs/meter_ring_buffer",
     "bytes": 131786,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/prime_explorer",
@@ -146,7 +147,7 @@
     "program": "first_programs/weekly_timesheet",
     "bytes": 135162,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/word_frequency",
@@ -156,13 +157,15 @@
   },
   {
     "program": "programs/allocator/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 26840,
+    "result": "match",
+    "detail": "Linux 1, Wasm 1 · 0 B stdout"
   },
   {
     "program": "programs/allocator/dyn_app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 27419,
+    "result": "match",
+    "detail": "Linux 1, Wasm 1 · 0 B stdout"
   },
   {
     "program": "programs/allowing/fallible",
@@ -286,12 +289,13 @@
   {
     "program": "programs/assuming",
     "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "detail": "Foreign dependency in numbers"
   },
   {
     "program": "programs/bare",
-    "result": "check",
-    "detail": "error: nothing named `bump` is in scope"
+    "bytes": 6468,
+    "result": "match",
+    "detail": "Linux 5, Wasm 5 · 0 B stdout"
   },
   {
     "program": "programs/blocks",
@@ -301,8 +305,9 @@
   },
   {
     "program": "programs/boxes",
-    "result": "check",
-    "detail": "error: nothing named `arena` is in scope"
+    "bytes": 28782,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/cancel",
@@ -324,18 +329,21 @@
   },
   {
     "program": "programs/cells",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 34074,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/chosen",
-    "result": "check",
-    "detail": "error: nothing named `bump` is in scope"
+    "bytes": 11280,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/counter",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 31526,
+    "result": "match",
+    "detail": "Linux 200, Wasm 200 · 0 B stdout"
   },
   {
     "program": "programs/cp/named",
@@ -351,43 +359,50 @@
   },
   {
     "program": "programs/dekker",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29259,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/branch",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30056,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/cache",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30760,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/destructors/chain",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "result": "check",
+    "detail": "error: `logged` has goals that proofs/ doesn't answer"
   },
   {
     "program": "programs/destructors/counted",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29832,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/destructors/detached",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30134,
+    "result": "match",
+    "detail": "Linux 100, Wasm 100 · 0 B stdout"
   },
   {
     "program": "programs/destructors/diamond/top",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 31237,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/initial",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 31151,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/late",
@@ -396,28 +411,33 @@
   },
   {
     "program": "programs/destructors/layers/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 29759,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/layouts",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30489,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/destructors/merging",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 31526,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/destructors/nested",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30977,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/destructors/uses/buffer",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 30149,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/ended",
@@ -427,23 +447,27 @@
   },
   {
     "program": "programs/endless",
-    "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "bytes": 8669,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/families/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 27499,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/feeding/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 226,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/forks",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29719,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/head",
@@ -459,13 +483,15 @@
   },
   {
     "program": "programs/impl_trait/game",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 9, Wasm 9 · 0 B stdout"
   },
   {
     "program": "programs/impl_trait/plumber",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 50043,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/importing",
@@ -487,8 +513,9 @@
   },
   {
     "program": "programs/keyed/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 410,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/keyed/bank",
@@ -498,33 +525,39 @@
   },
   {
     "program": "programs/keyed/counting",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 33380,
+    "result": "match",
+    "detail": "Linux 12, Wasm 12 · 0 B stdout"
   },
   {
     "program": "programs/keyed/in_order",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 33112,
+    "result": "match",
+    "detail": "Linux 12, Wasm 12 · 0 B stdout"
   },
   {
     "program": "programs/keyed/oneshot",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30058,
+    "result": "match",
+    "detail": "Linux 8, Wasm 8 · 0 B stdout"
   },
   {
     "program": "programs/later/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 585,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/lending/reader",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 28895,
+    "result": "match",
+    "detail": "Linux 21, Wasm 21 · 0 B stdout"
   },
   {
     "program": "programs/levels/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/levels/assembly",
@@ -539,13 +572,15 @@
   },
   {
     "program": "programs/levels/instances",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 244,
+    "result": "match",
+    "detail": "Linux 19, Wasm 19 · 0 B stdout"
   },
   {
     "program": "programs/levels/linked",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/levels/printing",
@@ -573,43 +608,45 @@
   },
   {
     "program": "programs/linux/exists",
-    "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "bytes": 312,
+    "result": "match",
+    "detail": "Linux 1, Wasm 1 · 0 B stdout"
   },
   {
     "program": "programs/linux/options",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/linux/others",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/linux/signals",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/linux/sockets",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/linux/tcp",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/linux/unclaimed",
     "result": "excluded",
-    "detail": "OS-specific or nonterminating fixture"
+    "detail": "Linux-specific fixture"
   },
   {
     "program": "programs/local",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29165,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/macros",
@@ -619,18 +656,21 @@
   },
   {
     "program": "programs/migrating",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 30831,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/mutex",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 52783,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 15 B stdout"
   },
   {
     "program": "programs/noting",
-    "result": "check",
-    "detail": "error: nothing named `bump` is in scope"
+    "bytes": 11623,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
   },
   {
     "program": "programs/operations",
@@ -640,8 +680,9 @@
   },
   {
     "program": "programs/orders/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 288,
+    "result": "match",
+    "detail": "Linux 19, Wasm 19 · 0 B stdout"
   },
   {
     "program": "programs/orders/rivals",
@@ -656,33 +697,39 @@
   },
   {
     "program": "programs/owner/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 28991,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/printers",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29947,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 4 B stdout"
   },
   {
     "program": "programs/quadratic/solve",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 752,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 8 B stdout"
   },
   {
     "program": "programs/quadratic",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/queue/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 33574,
+    "result": "match",
+    "detail": "Linux 15, Wasm 15 · 0 B stdout"
   },
   {
     "program": "programs/reopen",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 33976,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 1 B stdout"
   },
   {
     "program": "programs/replace/durable",
@@ -706,7 +753,7 @@
     "program": "programs/reports",
     "bytes": 1062,
     "result": "runtime",
-    "detail": "Linux SIGILL, Wasm trap"
+    "detail": "Expected panic · Linux SIGILL, Wasm trap"
   },
   {
     "program": "programs/save",
@@ -716,18 +763,21 @@
   },
   {
     "program": "programs/separate/c",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 27250,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/set/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 26387,
+    "result": "match",
+    "detail": "Linux 1, Wasm 1 · 0 B stdout"
   },
   {
     "program": "programs/shapes/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 34806,
+    "result": "match",
+    "detail": "Linux 34, Wasm 34 · 0 B stdout"
   },
   {
     "program": "programs/showing",
@@ -773,8 +823,9 @@
   },
   {
     "program": "programs/tied",
-    "result": "emit",
-    "detail": "unsupported intrinsic Spawn"
+    "bytes": 29115,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/triples/closure_specs",
@@ -808,12 +859,14 @@
   },
   {
     "program": "programs/vec/app",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 31029,
+    "result": "match",
+    "detail": "Linux 33, Wasm 33 · 0 B stdout"
   },
   {
     "program": "programs/writers",
-    "result": "excluded",
-    "detail": "Additional Bazel targets"
+    "bytes": 30414,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 6 B stdout"
   }
 ]

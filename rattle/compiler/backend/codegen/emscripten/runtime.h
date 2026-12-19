@@ -72,6 +72,18 @@ static int64_t result(int n) {
     }
 }
 
+// Optional, per-instance tracing at the libc boundary. Never copy user data.
+EM_JS(void, observe, (const char *call, int fd, int rc, const char *path, const char *to), {
+    if (Module['record']) Module['record'](UTF8ToString(call), fd, rc,
+        path ? UTF8ToString(path) : "", to ? UTF8ToString(to) : "");
+});
+
+static int64_t observed(const char *call, int fd, int rc) {
+    int64_t status = result(rc);
+    observe(call, fd, status, NULL, NULL);
+    return status;
+}
+
 // The host mounts one working directory per object. Only leaf names are allowed.
 static int leaf(int dir, uint64_t ptr, uint64_t len) {
     const char *s = (const char *)P(ptr);
@@ -82,24 +94,28 @@ static int leaf(int dir, uint64_t ptr, uint64_t len) {
 static int64_t sys_openat(int dir, uint64_t path, int flags, int mode, uint64_t len) {
     if (!leaf(dir, path, len)) return -13;
     if (flags & ~(O_ACCMODE|O_CREAT|O_EXCL|O_TRUNC|O_APPEND|O_CLOEXEC|O_NOCTTY)) return -22;
-    return result(open((char *)P(path), flags, mode));
+    int64_t fd = result(open((char *)P(path), flags, mode));
+    observe("open", -1, fd, (char *)P(path), NULL);
+    return fd;
 }
 
 static int64_t sys_renameat2(int src, uint64_t a, int dst, uint64_t b, int flags,
                              uint64_t alen, uint64_t blen) {
     if (flags) return -22;
     if (!leaf(src, a, alen) || !leaf(dst, b, blen)) return -13;
-    return result(rename((char *)P(a), (char *)P(b)));
+    int64_t rc = result(rename((char *)P(a), (char *)P(b)));
+    observe("rename", -1, rc, (char *)P(a), (char *)P(b));
+    return rc;
 }
 
-static int64_t sys_close(int fd) { return result(close(fd)); }
-static int64_t sys_fsync(int fd) { return result(fsync(fd)); }
-static int64_t sys_write(int fd, uint64_t p, size_t n) { return result(write(fd, P(p), n)); }
+static int64_t sys_close(int fd) { return observed("close", fd, close(fd)); }
+static int64_t sys_fsync(int fd) { return observed("fsync", fd, fsync(fd)); }
+static int64_t sys_write(int fd, uint64_t p, size_t n) { return observed("write", fd, write(fd, P(p), n)); }
 static int64_t sys_report(uint64_t p, size_t n) { return sys_write(2, p, n); }
 
 static int64_t sys_socket(int domain, int type, int proto) {
     if (domain != AF_INET || (type & ~SOCK_CLOEXEC) != SOCK_STREAM) return -97;
-    return result(socket(domain, SOCK_STREAM, proto));
+    return observed("socket", -1, socket(domain, SOCK_STREAM, proto));
 }
 
 static int64_t sys_setsockopt_reuseaddr(int fd, int level, int opt, uint64_t p, int len) {
@@ -107,10 +123,10 @@ static int64_t sys_setsockopt_reuseaddr(int fd, int level, int opt, uint64_t p, 
 }
 
 static int64_t sys_bind(int fd, uint64_t addr, int len) {
-    return result(bind(fd, (struct sockaddr *)P(addr), len));
+    return observed("bind", fd, bind(fd, (struct sockaddr *)P(addr), len));
 }
 
-static int64_t sys_listen(int fd, int backlog) { return result(listen(fd, backlog)); }
+static int64_t sys_listen(int fd, int backlog) { return observed("listen", fd, listen(fd, backlog)); }
 
 // The Emscripten driver parks this stack via JSPI until a descriptor is ready.
 // A stalled peer cannot keep a session alive indefinitely.
@@ -119,7 +135,11 @@ static int64_t ready(int fd, uint32_t events) {
     if (queue < 0) return result(-1);
     struct epoll_event event = { .events = events };
     int n = epoll_ctl(queue, EPOLL_CTL_ADD, fd, &event);
-    if (!n) n = epoll_wait(queue, &event, 1, 15000);
+    if (!n) {
+        observe("epoll_wait", fd, 0, NULL, NULL);
+        n = epoll_wait(queue, &event, 1, 15000);
+        observe("ready", fd, n, NULL, NULL);
+    }
     int64_t status = n > 0 ? 0 : n == 0 ? -110 : result(-1);
     close(queue);
     return status;
@@ -129,6 +149,7 @@ static int64_t sys_accept4(int fd, uint64_t addr, uint64_t len, int flags) {
     int64_t status = ready(fd, EPOLLIN);
     if (status) return status;
     int client = accept(fd, (struct sockaddr *)P(addr), (socklen_t *)P(len));
+    observe("accept", fd, client, NULL, NULL);
     if (client < 0) return result(client);
     struct linger flush = { 1, 1 };
     setsockopt(client, SOL_SOCKET, SO_LINGER, &flush, sizeof flush);
@@ -138,7 +159,7 @@ static int64_t sys_accept4(int fd, uint64_t addr, uint64_t len, int flags) {
 static int64_t sys_read(int fd, uint64_t p, size_t n) {
     for (;;) {
         int count = read(fd, P(p), n);
-        if (count >= 0 || errno != EAGAIN) return result(count);
+        if (count >= 0 || errno != EAGAIN) return observed("read", fd, count);
         int64_t status = ready(fd, EPOLLIN);
         if (status) return status;
     }
@@ -153,7 +174,7 @@ static int64_t sys_sendto(int fd, uint64_t p, size_t n, int flags, uint64_t addr
     before_send();
     for (;;) {
         int count = send(fd, P(p), n, 0);
-        if (count >= 0 || errno != EAGAIN) return result(count);
+        if (count >= 0 || errno != EAGAIN) return observed("send", fd, count);
         int64_t status = ready(fd, EPOLLOUT);
         if (status) return status;
     }

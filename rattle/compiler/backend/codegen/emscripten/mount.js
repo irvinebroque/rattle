@@ -1,5 +1,6 @@
 // Emscripten --post-js, scoped to one module instance.
-Module['configure'] = (volume, network) => {
+Module['configure'] = (volume, network, record) => {
+  Module['record'] = record;
   fs = volume.fs;
   NODEFS.stream_ops.fsync = stream => NODEFS.tryFSOperation(() => {
     fs.fsyncSync(stream.nfd);

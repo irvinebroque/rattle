@@ -1,6 +1,10 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the live TCP server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Save & reconnect**. The Worker sends `PUT` on one TCP connection and `GET` on a second. Read the same file from your terminal.
+[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. One TCP client finds the file missing and waits mid-command. A second writes your message and a third reads it from a fresh Wasm instance. Expand the trace to inspect the file descriptors, return values and the Durable Object storage commit. Each run uses a separate room and clears it afterward.
+
+**Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/server.rt). See [what the experiment measures](server/README.md#what-the-experiment-measures).
+
+To write to the shared public room instead, choose **Save & reconnect**. Read the same file from your terminal.
 
 ```sh
 printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
@@ -30,7 +34,7 @@ rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/examples/c
 
 Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.
 
-The driver supports single binary crates with the bundled standard library, not arbitrary Bazel graphs. `wasm32` names the output format: the backend uses 32-bit Wasm linear memory while preserving the compiler’s Linux x86-64 MIR layout and 64-bit syscall arguments. This is **not WASI**. For a standalone module that only needs stdio you can use the [minimal TypeScript host](src/runtime.ts) instead of the playground’s Emscripten runtime:
+The driver supports single binary crates with the bundled standard library. The matrix runner also resolves static library dependencies. The `wasm32` backend uses 32-bit Wasm linear memory while preserving the compiler’s Linux x86-64 MIR layout and 64-bit syscall arguments. For a standalone module that only needs stdio you can use the [minimal TypeScript host](src/runtime.ts) instead of the playground’s Emscripten runtime:
 
 ```ts
 import head from './dist/head.wasm';
@@ -169,21 +173,47 @@ Emscripten’s `-sNODERAWSOCKETS` handles the socket calls. The [network hook](s
 
 ## Upstream compatibility
 
-The [Linux comparison](https://github.com/irvinebroque/rattle/actions/runs/50537960625) tested 148 upstream programs. The independent backend emitted 77 WebAssembly modules. **71 matched Linux** and six stopped at runtime on both platforms. Of the other 71 programs, the runner excluded 36, the checker or MIR export rejected 14, and the backend could not lower 21.
+The [Linux comparison](https://github.com/irvinebroque/rattle/actions/runs/50542850690) tested 148 unmodified upstream programs. The independent backend produced **130 Wasm modules**. **123 matched Linux** on that run.
 
-The [required matches](scripts/required-matches.json) include all 69 programs that matched under the previous backend and two additional async examples. [`blocks`](../../tests/programs/blocks/src/main.rt) polls an async block and [`cancel`](../../tests/programs/cancel/src/main.rt) drops a suspended future or polls it to completion. Both the Linux comparison and the Worker replay check every required program by name.
+| Change | Additional matches | Evidence |
+| --- | ---: | --- |
+| Earlier independent backend | 71 total | [Baseline](https://github.com/irvinebroque/rattle/actions/runs/50539197347) |
+| Check and link library dependencies | 21 | [92 matches](https://github.com/irvinebroque/rattle/actions/runs/50540513344) |
+| Schedule Rattle threads, including the detached loop in `endless` | 28 including `printers` | [120 matches](https://github.com/irvinebroque/rattle/actions/runs/50541006951) |
+| Route `open` through `openat` | 1 | [`linux/exists`](../../tests/programs/linux/exists/src/main.rt) |
+| Resolve function pointers in constants and check exact float conversions | 2 | [`levels/instances`](../../tests/programs/levels/instances/src/main.rt) and [`quadratic`](../../tests/programs/quadratic/src/main.rt) |
 
-On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [in-tree compiler results](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. The difference filter compares outcome categories, not error messages.
+The [required matches](scripts/required-matches.json) protect all 71 earlier matches and 51 new ones by name in both Node and workerd. One more program, [`printers`](../../tests/programs/printers/BUILD.bazel), lets two threads write to stdout without a lock. Linux printed `xyab` in the [thread run](https://github.com/irvinebroque/rattle/actions/runs/50541006951) and `xayb` in the [next run](https://github.com/irvinebroque/rattle/actions/runs/50541543721). The dashboard always compares exact bytes. A [separate test](test/streams.test.mjs) checks that both threads print their own bytes in order. The resulting stable total is 122. This suite measures general compiler compatibility. The TCP server above exercises the full Emscripten target.
+
+| First blocker | Programs | What happens |
+| --- | ---: | --- |
+| x86 assembly | 8 | The checked MIR file format cannot carry the machine code for an [`asm fn`](../../tests/programs/assembly/src/main.rt). |
+| Expected panic | 7 | Six examples in `first_programs` and [`reports`](../../tests/programs/reports/check.sh) deliberately abort. Linux raises SIGILL and Wasm traps. |
+| Linux system calls | 6 | The host lacks the process, signal, IPC and socket controls used by the remaining [Linux fixtures](../../tests/programs/linux). |
+| Missing proofs | 3 | [`destructors/chain`](../../tests/programs/destructors/chain/BUILD.bazel), [`destructors/late`](../../tests/programs/destructors/late/BUILD.bazel) and [`orders/scalars`](../../tests/programs/orders/scalars/BUILD.bazel) set `proved = False`. The checked build stops at their open proof goals. |
+| Foreign code | 1 | [`assuming`](../../tests/programs/assuming/numbers/BUILD.bazel) depends on C functions outside the Rattle library graph. |
+
+On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [in-tree compiler results](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. Expand the list of reasons to filter the table by the first blocker each program hit. The difference filter compares outcome categories across hosts.
 
 Run `npm run matrix -- --worker-fixtures --out-dir build` with an active Emscripten 7.0.5 SDK on x86-64 Linux to regenerate both the snapshot and [replay inputs](build/suite/fixtures.json), then `npm run build` to preview. CI repeats the sweep on each push to `main`, replays the new modules in workerd and attaches `upstream-compatibility` and `workers-replay`.
 
 To rerun just one fixture without overwriting the full snapshot, use `npm run matrix -- --out-dir .tools first_programs/generic_search_tree`. Inspect `.tools/compatibility-probe.json` for the result. The runner stops if a source symlink points outside the mounted trees, rather than counting a missing file as a checker failure.
 
-[The runner](scripts/matrix.mjs) discovers `src/main.rt` and `src/main.rs` under `tests/first_programs` and `tests/programs`, including nested programs. It does not enumerate every Bazel variant. It records exclusions, checker/export failures, unsupported lowerings, missing imports, traps, differences and matches separately. A match compares the exit status and output for one fixture in Linux and Node; it does not mean the program runs on Workers. A deliberate panic also counts as a runtime stop, never a match. Use native x86-64 Linux for comparable signal behavior.
+[The runner](scripts/matrix.mjs) discovers `src/main.rt` and `src/main.rs` under `tests/first_programs` and `tests/programs`, including nested programs. It uses one fixture per program. A match requires equal exit status, stdout, stderr and final file contents. The runner also checks the upstream stdout fixture when present. An expected panic still counts as a runtime stop. A signal on Linux and a trap in Wasm cannot establish that both failed for the same reason.
 
-Every compiled fixture runs through Emscripten. The runner compares status, stdout, stderr, filenames and file bytes against Linux, starting from separate copies of the same inputs. It supplies filenames for `cp/named`, nonempty stdin for `save`, and a longer existing `out` for replacement. It also checks [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) with empty buffers and the original argument and environment fixtures.
+### Libraries and threads
 
-`allowing/system` normally exits 42 without using a socket. A [second check](scripts/socket.mjs) sets its argument and environment, maps its fixed `127.0.0.1:7` destination to a private listener inside the offline Linux container, and checks the actual `hello` bytes. Emscripten uses `-sNODERAWSOCKETS` for `node:net` and JSPI to wait for the connection and sleep. No HTTP endpoint accepts a destination. The backend rejects `reopen` and other programs that require thread creation.
+The [matrix build](scripts/crates.mjs) reads the suites’ static `deps` lists. It reuses the SDK’s checked `bump` and `arena` libraries, then builds each test library’s interface, bodies, contracts and theorem once. The final Linux and MIR verdicts both check the full graph in dependency order, including shared dependencies. The regular `bin/rattle build` command still takes a single binary crate per input. Neither command evaluates arbitrary Starlark.
+
+The [standalone backend](../../compiler/backend/codegen/emscripten/threads.h) lowers Rattle’s spawn, wait and wake operations. Each child has a separate linear-memory stack and zero-initialized thread-local storage. The [JSPI scheduler](programs/bind.mjs) runs one thread at a time in a shared Wasm instance. A blocking wait switches threads. Loops check for ready work every 1,024 iterations so a spinning receiver can let a sender run. A returning child releases its stack, and returning from main ends detached work. See [nested joins](../../tests/programs/forks/src/main.rt), [thread-local initializers](../../tests/programs/destructors/initial/src/main.rt) and [a detached sender](../../tests/programs/keyed/oneshot/src/main.rt).
+
+Threaded modules need the standalone `wasm32` host in this demo. The separate `wasm32-unknown-emscripten` server build uses its own event loop. A match covers the observed execution only. The cooperative scheduler does not test every possible Linux interleaving.
+
+### Inputs and host checks
+
+Linux and the Emscripten host start from separate copies of the same inputs. The runner supplies filenames for `cp/named`, nonempty stdin for `save`, and a longer existing `out` for replacement. It also checks [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) with empty buffers and the original argument and environment fixtures.
+
+`allowing/system` normally exits 42 without using a socket. A [second check](scripts/socket.mjs) sets its argument and environment, maps its fixed `127.0.0.1:7` destination to a private listener inside the offline Linux container, and checks the actual `hello` bytes. Emscripten uses `-sNODERAWSOCKETS` for `node:net` and JSPI to wait for the connection and sleep. No HTTP endpoint accepts a destination.
 
 `POST /api/conformance` runs nine checks in the Worker, including sync success and failure. [Native comparisons](scripts/conformance.mjs) cover an open pipe, hard-linked files, missing input, truncation, replacement, exclusive creation and eight frame sequences. [Stream tests](test/streams.test.mjs) cover short writes, interruption, cancellation, pending reads, memory limits and the exact import list of every published Rattle module.
 

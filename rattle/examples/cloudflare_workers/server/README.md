@@ -4,13 +4,30 @@ A named SQLite Durable Object owns one file called `page`. A client can replace 
 
 ## Try it live
 
-Open the [Workers demo](https://rattle-wasm-echo.roundtrip.workers.dev/), enter a public message and select **Save & reconnect**. Then run this command to read the same file over a third connection.
+Open the [Workers demo](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo** for an isolated experiment. To try the public TCP endpoint, enter a public message and select **Save & reconnect**. Then run this command to read the same file over a third connection.
 
 ```sh
 printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
 ```
 
 For an interactive session, run `nc rattle.roundtrip.cloud 7000` and type one command per line. Try `PUT hello`, then use **Read file** in the browser. **The file is public, the TCP connection is unencrypted and anyone can replace the message.**
+
+## What the experiment measures
+
+The [homepage](../src/web/server.html) sends your message to [`POST /api/posix`](../src/experiment.ts). The Worker opens three TCP connections through the same Durable Object binding that receives public traffic. A fresh room keeps each run separate. The Worker clears the room’s SQLite storage at the end.
+
+1. A sends `GET` and the first byte of another `GET`. Rattle sees `ENOENT`, answers `EMPTY`, then waits for more bytes.
+2. B sends `PUT`. Rattle opens `next`, writes the bytes, calls `fsync`, closes the file and renames it to `page`. The host waits for `storage.sync()` before Rattle sends `OK`.
+3. A finishes its command after B replies. A opens `page` and reads the new value. C connects with fresh Wasm memory and reads the same file. The check requires both replies to contain the entire original message.
+
+The [runtime](../../../compiler/backend/codegen/emscripten/runtime.h) records the calls at the Emscripten libc boundary. The checker tracks the accepted socket so it can distinguish a suspended read from the listener waiting for a connection. It checks that B’s update took place during that suspension, along with the byte counts, file operations and acknowledgement order. The trace shows a POSIX subset, a Linux readiness call (`epoll_wait`) and a Workers storage barrier (`storage.sync()`). It does not establish full POSIX conformance or crash consistency. The restart test below reopens the SQLite directory in a new workerd process.
+
+**Replay Linux tests** uses `POST /api/posix/linux` to replay [the fixtures](cases.json) in another isolated room. The [native test](../scripts/native-server.mjs) checks the same expected bytes over Linux loopback in CI. Only the Workers side runs on demand.
+
+```sh
+curl -fsS --data-binary 'Hello from Rattle!' https://rattle-wasm-echo.roundtrip.workers.dev/api/posix
+curl -fsS -X POST https://rattle-wasm-echo.roundtrip.workers.dev/api/posix/linux
+```
 
 ## Run the proof, build, and tests
 
@@ -42,9 +59,9 @@ Terminate each command with LF or CRLF. The server rejects ASCII control charact
 | `QUIT` | `BYE` and EOF |
 | Unknown command | `ERR command` |
 
-A connection stops after 64 commands. A line longer than 1,024 bytes excluding LF gets `ERR length` and EOF. The object admits up to eight sessions. A blocked descriptor has a 15-second readiness timeout. The production Worker uses room `main`. All its callers share the same page. For a trusted private binding named `RATTLE`, a caller can use `env.RATTLE.connect("server.internal:7000", { allowHalfOpen: true })`.
+A connection stops after 64 commands. A line longer than 1,024 bytes excluding LF gets `ERR length` and EOF. The object admits up to eight sessions. A blocked descriptor has a 15-second readiness timeout. Public TCP clients share the page in room `main`. For a trusted private binding named `RATTLE`, a caller can use `env.RATTLE.connect("server.internal:7000", { allowHalfOpen: true })`.
 
-The [demo Worker](../src/index.ts) exports this TCP handler alongside the website. [Each browser command](../src/tcp.ts) uses the Worker's own TCP service binding. External clients reach the same handler through a [Spectrum application](https://developers.cloudflare.com/spectrum/how-to/route-traffic-to-a-worker/). [Deploy the combined site](../README.md#deploy-observe-and-benchmark) from the parent directory. The standalone build and tests here do not configure public ingress.
+The [demo Worker](../src/index.ts) exports this TCP handler alongside the website. [Each public terminal command](../src/tcp.ts) uses the Worker's own TCP service binding. External clients reach the same handler through a [Spectrum application](https://developers.cloudflare.com/spectrum/how-to/route-traffic-to-a-worker/). [Deploy the combined site](../README.md#deploy-observe-and-benchmark) from the parent directory. The standalone build and tests here do not configure public ingress.
 
 ## How the Minecraft design maps to Rattle
 

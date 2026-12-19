@@ -20,6 +20,38 @@ const frames = load("frames");
 const source = (...chunks) => ReadableStream.from(chunks.map((chunk) => Buffer.from(chunk)));
 const limit = 65536;
 
+test("the Linux open fixture observes the file in its own mount and closes it", async () => {
+  const program = load("suite/programs__linux__exists");
+  const input = Buffer.from("data");
+  const [present, absent] = await Promise.all([runFiles(program, { files: { in: input } }), runFiles(program)]);
+  assert.equal(present.status, 0);
+  assert.deepEqual(present.calls, ["openat", "close"]);
+  assert.deepEqual(Buffer.from(present.files.in), input);
+  assert.equal(absent.status, 1);
+  assert.deepEqual(absent.calls, ["openat"]);
+  assert.deepEqual(absent.files, {});
+});
+
+test("concurrent instances isolate thread-local state, jobs and suspended stacks", async () => {
+  const fixtures = [
+    ["destructors__initial", 0], ["counter", 200], ["forks", 3], ["keyed__oneshot", 8],
+    ["queue__app", 15], ["migrating", 42], ["endless", 7],
+  ];
+  await Promise.all(fixtures.map(async ([name, status]) => {
+    const program = load(`suite/programs__${name}`);
+    const results = await Promise.all([runFiles(program), runFiles(program)]);
+    assert.deepEqual(results.map(r => r.status), [status, status], name);
+  }));
+});
+
+test("the two printers preserve each thread's write order", async () => {
+  const result = await runFiles(load("suite/programs__printers"));
+  assert.equal(result.status, 0);
+  const text = Buffer.from(result.output).toString();
+  assert.equal(text.replace(/[xy]/g, ""), "ab");
+  assert.equal(text.replace(/[ab]/g, ""), "xy");
+});
+
 test("the published modules request only the host functions their contracts need", () => {
   for (const name of ["cat", "head", "cp", "adler32", "inflate", "frames", "scene", "durable"]) {
     const program = load(name);

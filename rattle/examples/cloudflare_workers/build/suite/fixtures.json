@@ -63,6 +63,15 @@
     "digest": "9c46268722561214408f4fa20dd19840520b5810452d40194e7ec280ed17b5f5"
   },
   {
+    "program": "first_programs/grocery_receipt",
+    "file": "first_programs__grocery_receipt.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": null,
+    "digest": null
+  },
+  {
     "program": "first_programs/library_loans",
     "file": "first_programs__library_loans.wasm",
     "args": [],
@@ -225,6 +234,24 @@
     "digest": "b2621994c1bb5264bb9d96403a89f82c3c6f76cd9d3c49d7d953f2561f986503"
   },
   {
+    "program": "programs/allocator/app",
+    "file": "programs__allocator__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 1,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/allocator/dyn_app",
+    "file": "programs__allocator__dyn_app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 1,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/allowing/fallible",
     "file": "programs__allowing__fallible.wasm",
     "args": [],
@@ -351,12 +378,30 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/bare",
+    "file": "programs__bare.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 5,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/blocks",
     "file": "programs__blocks.wasm",
     "args": [],
     "variables": {},
     "stdin": "",
     "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/boxes",
+    "file": "programs__boxes.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
@@ -387,6 +432,33 @@
     "digest": "36c770f997a8e187f297e36d0f9740650ca28913839a43cf00634564643bf805"
   },
   {
+    "program": "programs/cells",
+    "file": "programs__cells.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/chosen",
+    "file": "programs__chosen.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/counter",
+    "file": "programs__counter.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 200,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/cp/named",
     "file": "programs__cp__named.wasm",
     "args": [
@@ -408,6 +480,114 @@
     "digest": "627cf9ab65cdb44223950fceac12e3049ea33ed4ccdd210b17d70054a1455203"
   },
   {
+    "program": "programs/dekker",
+    "file": "programs__dekker.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/branch",
+    "file": "programs__destructors__branch.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/cache",
+    "file": "programs__destructors__cache.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/counted",
+    "file": "programs__destructors__counted.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/detached",
+    "file": "programs__destructors__detached.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 100,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/diamond/top",
+    "file": "programs__destructors__diamond__top.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/initial",
+    "file": "programs__destructors__initial.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/layers/app",
+    "file": "programs__destructors__layers__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/layouts",
+    "file": "programs__destructors__layouts.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/merging",
+    "file": "programs__destructors__merging.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/nested",
+    "file": "programs__destructors__nested.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/destructors/uses/buffer",
+    "file": "programs__destructors__uses__buffer.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/ended",
     "file": "programs__ended.wasm",
     "args": [],
@@ -415,6 +595,42 @@
     "stdin": "",
     "status": 0,
     "digest": "3d9fb5bd2f05714cb9cfa14baef90cf3fe9a0e31d70ac4b09f5a950ee4aa31d4"
+  },
+  {
+    "program": "programs/endless",
+    "file": "programs__endless.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/families/app",
+    "file": "programs__families__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/feeding/app",
+    "file": "programs__feeding__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/forks",
+    "file": "programs__forks.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 3,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
     "program": "programs/head",
@@ -433,6 +649,24 @@
     "stdin": "",
     "status": 0,
     "digest": "e59fa001f64808363acad2480041a3596238a4407973a65253eebd47a2e172f7"
+  },
+  {
+    "program": "programs/impl_trait/game",
+    "file": "programs__impl_trait__game.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 9,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/impl_trait/plumber",
+    "file": "programs__impl_trait__plumber.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
     "program": "programs/importing",
@@ -469,6 +703,15 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/keyed/app",
+    "file": "programs__keyed__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/keyed/bank",
     "file": "programs__keyed__bank.wasm",
     "args": [],
@@ -478,12 +721,84 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/keyed/counting",
+    "file": "programs__keyed__counting.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 12,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/keyed/in_order",
+    "file": "programs__keyed__in_order.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 12,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/keyed/oneshot",
+    "file": "programs__keyed__oneshot.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 8,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/later/app",
+    "file": "programs__later__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/lending/reader",
+    "file": "programs__lending__reader.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 21,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/levels/app",
+    "file": "programs__levels__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/levels/claim",
     "file": "programs__levels__claim.wasm",
     "args": [],
     "variables": {},
     "stdin": "",
     "status": 7,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/levels/instances",
+    "file": "programs__levels__instances.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 19,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/levels/linked",
+    "file": "programs__levels__linked.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 3,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
@@ -523,12 +838,57 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/linux/exists",
+    "file": "programs__linux__exists.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 1,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/local",
+    "file": "programs__local.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/macros",
     "file": "programs__macros.wasm",
     "args": [],
     "variables": {},
     "stdin": "",
     "status": 20,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/migrating",
+    "file": "programs__migrating.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/mutex",
+    "file": "programs__mutex.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "61a8a0f0d79b503139fd258be1d32eda7b0d3672ec4eee5f19646915d318cf6b"
+  },
+  {
+    "program": "programs/noting",
+    "file": "programs__noting.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 7,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
@@ -541,6 +901,15 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/orders/app",
+    "file": "programs__orders__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 19,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/orders/rivals",
     "file": "programs__orders__rivals.wasm",
     "args": [],
@@ -548,6 +917,60 @@
     "stdin": "",
     "status": 121,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/owner/app",
+    "file": "programs__owner__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/printers",
+    "file": "programs__printers.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "a1bf96cfa8e08ad5cb3ef2f2750d0ccd6b79e004b5035632dfdd691e829eab32"
+  },
+  {
+    "program": "programs/quadratic/solve",
+    "file": "programs__quadratic__solve.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "AAAAAAAA8D8AAAAAAAAUwAAAAAAAABhA",
+    "status": 0,
+    "digest": "18cea9d5700e4bdbee3e9db5e67661c4500b7154237e617300a9e97dcba9d21b"
+  },
+  {
+    "program": "programs/quadratic",
+    "file": "programs__quadratic.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 3,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/queue/app",
+    "file": "programs__queue__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 15,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/reopen",
+    "file": "programs__reopen.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "aa70ee1c5ac202b21acb24a49d103a384024b09e169ed900d145c8c485727f46"
   },
   {
     "program": "programs/replace/durable",
@@ -593,6 +1016,33 @@
     "stdin": "JSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUlJSUl",
     "status": 0,
     "digest": "898aefd5668d854587b7a717463bb61a055b2e41a535b77e29c0fc958577d0f6"
+  },
+  {
+    "program": "programs/separate/c",
+    "file": "programs__separate__c.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/set/app",
+    "file": "programs__set__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 1,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/shapes/app",
+    "file": "programs__shapes__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 34,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
     "program": "programs/showing",
@@ -658,6 +1108,15 @@
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
   },
   {
+    "program": "programs/tied",
+    "file": "programs__tied.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 42,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
     "program": "programs/triples/closure_specs",
     "file": "programs__triples__closure_specs.wasm",
     "args": [],
@@ -701,5 +1160,23 @@
     "stdin": "",
     "status": 7,
     "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/vec/app",
+    "file": "programs__vec__app.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 33,
+    "digest": "41c83e766255fa765896f91fe95c1c85f1b38baa18a87bdc69369711882362b7"
+  },
+  {
+    "program": "programs/writers",
+    "file": "programs__writers.wasm",
+    "args": [],
+    "variables": {},
+    "stdin": "",
+    "status": 0,
+    "digest": "8ceb8d50b1162fa3a029a800567268b3f6bb1f71960982492cbfbb989cbf0d00"
   }
 ]
