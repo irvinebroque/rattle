@@ -414,11 +414,26 @@ test("the POSIX demo traces real overlapping clients in isolated rooms", async (
     assert.equal(response.status, 200);
     const { passed, checks, bytes, replies, events, milestones } = await response.json();
     assert.equal(passed, true, JSON.stringify(checks));
-    assert.deepEqual(checks, { sockets: true, missing: true, overlap: true, publish: true, reopen: true, replies: true });
+    assert.deepEqual(checks, { sockets: true, missing: true, overlap: true, publish: true, reopen: true, freshMemory: true, replies: true });
     assert.equal(bytes, Buffer.byteLength(value));
     assert.deepEqual(replies, { initial: "EMPTY\n", publish: "OK\nBYE\n", resume: "VALUE " + value + "\nBYE\n", reopen: "VALUE " + value + "\nBYE\n" });
-    const { wait, commit, resume, reopen } = milestones;
-    assert.ok(wait < commit && commit < resume && resume < reopen);
+    const { wait, commit, resume, idle, reopen } = milestones;
+    assert.ok(wait < commit && commit < resume && resume < idle && idle < reopen);
+    const starts = events.filter(e => e.call === "wasm.start");
+    assert.equal(new Set(starts.map(e => e.result)).size, 3);
+    assert.deepEqual(starts.map(e => e.session), [1, 2, 3]);
+    const active = new Set();
+    for (const event of events.slice(0, idle + 1)) {
+      if (event.call === "wasm.start") active.add(event.session);
+      if (event.call === "wasm.exit") {
+        assert.equal(event.result, 0);
+        assert.ok(active.delete(event.session));
+      }
+    }
+    assert.equal(active.size, 0);
+    assert.equal(events[idle].call, "wasm.exit");
+    const startC = events.indexOf(starts[2]);
+    assert.ok(idle < startC && startC < reopen);
     assert.deepEqual([wait, commit, resume, reopen].map(i => [events[i].session, events[i].call]), [
       [1, "epoll_wait"], [2, "storage.sync"], [1, "read"], [3, "read"],
     ]);

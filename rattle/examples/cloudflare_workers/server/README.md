@@ -18,11 +18,15 @@ The [homepage](../src/web/server.html) sends your message to [`POST /api/posix`]
 
 1. A sends `GET` and the first byte of another `GET`. Rattle sees `ENOENT`, answers `EMPTY`, then waits for more bytes.
 2. B sends `PUT`. Rattle opens `next`, writes the bytes, calls `fsync`, closes the file and renames it to `page`. The host waits for `storage.sync()` before Rattle sends `OK`.
-3. A finishes its command after B replies. A opens `page` and reads the new value. C connects with fresh Wasm memory and reads the same file. The check requires both replies to contain the entire original message.
+3. A finishes its command after B replies. A opens `page` and reads the new value.
+4. Both programs return successfully from `main()`. At this point no Rattle program is running in the room. The Durable Object stays up and the file stays in its SQLite storage.
+5. C sends only `GET` and `QUIT`. Its copy of the program opens the file in a new Wasm instance. The check requires both file reads to return the original message.
+
+The [room](worker.ts) records `wasm.start` with an ID for each distinct, non-shared `WebAssembly.Memory` object and `wasm.exit` when the guest returns. The check requires three distinct memories and both earlier exits before C starts. This verifies that C can read the file without access to the earlier programs’ private memory. It makes no assumption about when garbage collection runs.
 
 The [runtime](../../../compiler/backend/codegen/emscripten/runtime.h) records the calls at the Emscripten libc boundary. The checker tracks the accepted socket so it can distinguish a suspended read from the listener waiting for a connection. It checks that B’s update took place during that suspension, along with the byte counts, file operations and acknowledgement order. The trace shows a POSIX subset, a Linux readiness call (`epoll_wait`) and a Workers storage barrier (`storage.sync()`). It does not establish full POSIX conformance or crash consistency. The restart test below reopens the SQLite directory in a new workerd process.
 
-For a successful run, `milestones` gives zero-based indices into the returned `events` array. They locate A’s wait on the accepted socket, B’s storage commit, and the last positive file reads by A and C. The [diagram](../src/web/server-trace.js) tracks the descriptors of each Wasm instance separately. It can show any event and highlight related calls in the original Rattle source. The four-step replay uses a slower presentation speed. It makes no additional TCP requests and measures no latency.
+For a successful run, `milestones` gives zero-based indices into the returned `events` array. They locate A’s wait, B’s storage commit, A’s file read, the point when both programs have exited, and C’s file read. The [diagram](../src/web/server-trace.js) tracks the descriptors of each Wasm instance separately. It can show any event and highlight related calls in the original Rattle source. The five-step replay uses a slower presentation speed. It makes no additional TCP requests and measures no latency.
 
 **Replay Linux tests** uses `POST /api/posix/linux` to replay [the fixtures](cases.json) in another isolated room. The [native test](../scripts/native-server.mjs) checks the same expected bytes over Linux loopback in CI. Only the Workers side runs on demand.
 

@@ -116,14 +116,25 @@ function checkTrace(events: Observation[], bytes: number) {
     const last = reads.findLast(e => e.result > 0);
     return last ? events.indexOf(last) : -1;
   }
+  // Completion of a TCP exchange alone says nothing about whether the
+  // serving program exited or its memory was reused by the next guest.
+  const starts = events.filter(e => e.call === "wasm.start");
+  const exits = [1, 2].map(id => events.findIndex(e => e.session === id && e.call === "wasm.exit" && e.result === 0));
+  const startC = events.findIndex(e => e.session === 3 && e.call === "wasm.start");
+  const openC = events.findIndex(e => e.session === 3 && e.call === "open" && e.path === "page" && e.result >= 0);
   const milestones = {
     wait: parked ? events.indexOf(parked) : -1,
     commit: events.indexOf(writer[committed]),
     resume: lastRead(1),
+    idle: Math.max(...exits),
     reopen: lastRead(3),
   };
   const reopen = milestones.resume > milestones.commit && milestones.reopen > milestones.resume;
-  return { milestones, checks: { sockets, missing: missing >= 0, overlap: !!parked, publish, reopen } };
+  const freshMemory = starts.length === 3 && starts.every((e, i) => e.session === i + 1) &&
+    new Set(starts.map(e => e.result)).size === 3 &&
+    exits[0] > milestones.resume && exits[1] > milestones.commit &&
+    milestones.idle < startC && startC < openC && openC < milestones.reopen;
+  return { milestones, checks: { sockets, missing: missing >= 0, overlap: !!parked, publish, reopen, freshMemory } };
 }
 
 export async function runExperiment(request: Request, ctx: ExecutionContext, mode: "trace" | "linux"): Promise<Response> {

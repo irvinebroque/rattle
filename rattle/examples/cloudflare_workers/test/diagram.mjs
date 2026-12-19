@@ -39,12 +39,24 @@ export async function checkDiagram(page, checkWidth) {
   assert.equal(await play.innerText(), "Replay run");
   assert.deepEqual(await page.locator(".tcp-client .cmd").allTextContents(), ["Waiting", "PUT", "Idle"]);
   assert.equal(await page.locator("#tcp-file").textContent(), "page · " + bytes + " B");
-  const lines = ["client.read(", 'client.write_all(b"OK', "file.read(", "file.read("];
-  const indices = [milestones.wait, milestones.commit, milestones.resume, milestones.reopen];
+  const lines = ["client.read(", 'client.write_all(b"OK', "file.read(", "if run().is_ok()", "file.read("];
+  const indices = [milestones.wait, milestones.commit, milestones.resume, milestones.idle, milestones.reopen];
   for (const [i, index] of indices.entries()) {
     await steps.nth(i).click();
     assert.ok((await label.textContent()).startsWith((index + 1) + "/" + events.length));
-    assert.equal(await page.locator(".tcp-client.current .id").textContent(), "ABAC"[i]);
+    const client = page.locator(".tcp-client.current .id");
+    if (index === milestones.idle) {
+      assert.equal(await client.count(), 0);
+      assert.ok(await page.locator("#tcp-guest").isHidden());
+      assert.ok(await page.locator("#tcp-kept").isVisible());
+      assert.equal(await page.locator("#result-label").textContent(), "Still in SQLite");
+      assert.equal(await page.locator("#tcp-file").textContent(), "page · " + bytes + " B");
+    } else {
+      assert.equal(await client.textContent(), "ABA-C"[i]);
+      assert.ok(await page.locator("#tcp-guest").isVisible());
+    }
+    const memory = ["Memory #1", "Memory #2", "Memory #1", "Stopped", "Memory #3"][i];
+    assert.equal(await page.locator("#tcp-memory").textContent(), memory);
     await page.locator("#show-source").click();
     const line = page.locator("#tcp-source [aria-current]");
     assert.ok((await line.textContent()).includes(lines[i]));
@@ -66,6 +78,8 @@ export async function checkDiagram(page, checkWidth) {
   assert.equal(await steps.first().getAttribute("aria-pressed"), "true");
   await page.locator(".trace-step:last-child[aria-pressed=true]").waitFor();
   assert.equal(await play.innerText(), "Replay run");
+  assert.equal(await page.locator("#result-label").textContent(), "C read the same message");
+  assert.match(await page.locator("#demo-note").textContent(), /memory.*SQLite/);
   assert.deepEqual(calls, [value]);
   await checkWidth();
 
@@ -78,7 +92,7 @@ export async function checkDiagram(page, checkWidth) {
   assert.ok(await message.evaluate(input => !input.validity.valid));
   await submit(max);
   assert.equal(await play.innerText(), "Replay run");
-  assert.equal(await steps.nth(1).getAttribute("aria-pressed"), "true");
+  assert.equal(await steps.last().getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#tcp-file").textContent(), "page · 640 B");
   assert.deepEqual(calls, [value, max]);
   assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG"]);

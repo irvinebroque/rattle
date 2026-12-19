@@ -35,6 +35,8 @@ export class Room extends DurableObject {
   private sessions = 0;
   private sequence = 0;
   private readonly trace: Observation[] = [];
+  // Identify the actual exported linear memories without retaining them.
+  private readonly memories = new WeakMap<WebAssembly.Memory, number>();
 
   // Only the browser experiment creates these one-use, private rooms.
   private get experiment() {
@@ -51,6 +53,7 @@ export class Room extends DurableObject {
     if (this.sessions >= 8) return socket.close();
     this.sessions++;
     const session = ++this.sequence;
+    const memories = this.memories;
     let published = false;
     const record: Recorder | undefined = this.experiment ? (call, fd, result, path, to) => {
       if (call === "rename" && result === 0) published = true;
@@ -63,6 +66,15 @@ export class Room extends DurableObject {
         const guest = await instantiate({
           instantiateWasm(imports: WebAssembly.Imports, receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) {
             const instance = new WebAssembly.Instance(program, imports);
+            if (record) {
+              const { memory } = instance.exports;
+              if (!(memory instanceof WebAssembly.Memory) || !(memory.buffer instanceof ArrayBuffer)) {
+                throw new Error("Expected a private Wasm memory");
+              }
+              const id = memories.get(memory) ?? session;
+              memories.set(memory, id);
+              record("wasm.start", -1, id);
+            }
             receive(instance, program);
             return instance.exports;
           },
@@ -92,6 +104,7 @@ export class Room extends DurableObject {
           },
         }, { Server }, record);
         const status = await guest._rattle_main();
+        record?.("wasm.exit", -1, status);
         if (status !== 0 || !connection) throw new Error("Rattle session failed, exit " + status);
         await connection;
       });

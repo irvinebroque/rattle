@@ -11,6 +11,13 @@ const source = el("show-source");
 const replay = el("replay-trace");
 const note = el("demo-note");
 const initialNote = note.textContent;
+const explanations = [
+  "A’s copy of Rattle pauses halfway through a command.",
+  "B runs in separate memory and saves the file in SQLite.",
+  "A resumes and reads the file B saved.",
+  "Both copies have exited. SQLite still holds the file.",
+  "C can’t access B’s memory. It gets your message by reopening the file in SQLite.",
+];
 const form = el("message-form");
 const outcome = document.querySelector(".tcp-outcome");
 const message = el("message");
@@ -59,7 +66,7 @@ function center(container, row) {
 }
 
 function selectEvent(index) {
-  const { frames, events } = playback;
+  const { frames, events, milestones } = playback;
   cursor = index;
   const frame = frames[index];
   const [call, result] = describeEvent(events[index]);
@@ -68,10 +75,21 @@ function selectEvent(index) {
   el("event-next").disabled = index === events.length - 1;
   steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i === frame.phase)));
   clients.forEach((node, i) => {
-    node.classList.toggle("current", "ABC"[i] === frame.client);
+    node.classList.toggle("current", !frame.exited && "ABC"[i] === frame.client);
     node.querySelector(".cmd").textContent = frame.labels[i];
   });
-  el("tcp-flow").setAttribute("d", el("wire-" + frame.client).getAttribute("d"));
+  if (frame.exited) el("tcp-flow").removeAttribute("d");
+  else el("tcp-flow").setAttribute("d", el("wire-" + frame.client).getAttribute("d"));
+  el("tcp-diagram").classList.toggle("stopped", frame.active === 0);
+  el("tcp-diagram").classList.toggle("kept", index >= milestones.idle);
+  el("trace-result").classList.toggle("pending", index < milestones.commit);
+  el("result-label").textContent = index < milestones.commit ? "Your message"
+    : index < milestones.resume ? "Saved in SQLite"
+    : index < milestones.idle ? "A read the file"
+    : index < milestones.reopen ? "Still in SQLite"
+    : "C read the same message";
+  el("tcp-memory").textContent = frame.active === 0 ? "Stopped" : "Memory #" + frame.memory;
+  note.textContent = explanations[frame.phase];
   el("tcp-diagram").classList.toggle("returning", frame.returning);
   el("tcp-storage").classList.toggle("active", !!frame.op);
   el("tcp-op").textContent = frame.op;
@@ -109,7 +127,7 @@ function inspect(index) {
   selectEvent(index);
 }
 
-// The pauses are reading time. The four positions come from this run's
+// The pauses are reading time. The positions come from this run's
 // verified observations, including the wait spanning the SQLite commit.
 function advance() {
   selectEvent(playback.positions[nextStep++]);
@@ -118,7 +136,7 @@ function advance() {
     timer = undefined;
     playLabel("Replay run");
   } else {
-    timer = setTimeout(advance, 1850);
+    timer = setTimeout(advance, cursor === playback.milestones.idle ? 2450 : 1650);
     playLabel("Pause");
   }
 }
@@ -139,7 +157,8 @@ function reset(renderSource) {
   el("event-label").textContent = "";
   el("event-count").textContent = "";
   rows.replaceChildren();
-  el("tcp-diagram").classList.remove("returning");
+  el("tcp-diagram").classList.remove("returning", "stopped", "kept");
+  el("tcp-memory").textContent = "WebAssembly";
   el("tcp-flow").removeAttribute("d");
   el("tcp-storage").classList.remove("active");
   el("tcp-op").textContent = "";
@@ -148,10 +167,10 @@ function reset(renderSource) {
     node.classList.remove("current");
     node.querySelector(".cmd").textContent = i === 1 ? "PUT" : "GET";
   });
-  steps.forEach((step, i) => {
+  steps.forEach(step => {
     step.disabled = true;
     step.removeAttribute("aria-pressed");
-    if (i > 1) step.querySelector("code").textContent = "open → read";
+    if (step.hasAttribute("data-read")) step.querySelector("code").textContent = "open → read";
   });
   renderSource(sourceCode);
 }
@@ -176,20 +195,19 @@ async function experiment(renderSource) {
     const { frames, positions } = traceFrames(events, milestones);
     renderSource(sourceCode, true);
     cursor = positions[0];
-    playback = { frames, positions, events };
+    playback = { frames, positions, events, milestones };
     steps.forEach((step, i) => {
       step.disabled = false;
-      if (i > 1) step.querySelector("code").textContent = "read → " + frames[positions[i]].bytes + " B";
+      if (step.hasAttribute("data-read")) step.querySelector("code").textContent = "read → " + frames[positions[i]].bytes + " B";
     });
     el("saved-value").textContent = replies.reopen.slice("VALUE ".length, -"\nBYE\n".length);
     el("saved-count").textContent = bytes === 1 ? "· 1 byte" : "· " + bytes + " bytes";
     el("trace-result").className = "verified";
     form.hidden = true;
     outcome.hidden = el("event-step").hidden = false;
-    note.textContent = "Recorded on Workers · Slowed down for replay";
     panel(diagram);
     if (document.hidden || el("server").hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      inspect(positions[1]);
+      inspect(positions.at(-1));
     } else {
       advance();
     }

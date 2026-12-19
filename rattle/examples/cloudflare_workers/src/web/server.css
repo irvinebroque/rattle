@@ -62,13 +62,17 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 #tcp-flow, #tcp-storage.active { stroke: #e75116; stroke-width: 2.5; stroke-dasharray: none; marker-end: url(#flow-arrow); }
 .returning #tcp-flow, .returning #tcp-storage.active { marker-end: none; marker-start: url(#flow-arrow); }
 
-.tcp-steps { display: flex; flex-direction: column; padding: 18px 20px; }
+#tcp-ghost, #tcp-kept, .stopped #tcp-guest, .stopped #tcp-storage { display: none; }
+.stopped #tcp-ghost, .kept #tcp-kept { display: block; }
+.stopped .wire { opacity: .3; }
+.kept #tcp-file { fill: var(--green); font-weight: 650; }
+.tcp-steps { display: flex; flex-direction: column; padding: 10px 20px; }
 .trace-step {
   display: grid;
   grid-template-columns: 28px 1fr;
   align-items: center;
   gap: 3px 17px;
-  padding: 13px 18px;
+  padding: 7px 18px;
   flex: 1;
   border-radius: 8px;
   position: relative;
@@ -89,7 +93,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 .trace-step b { align-self: end; }
 .trace-step code { font-size: 13px; color: var(--sub); align-self: start; }
 .trace-step:disabled { opacity: 1; cursor: default; }
-.trace-step:enabled:hover { background: #f8f8f6; }
+.trace-step:enabled:not([aria-pressed=true]):hover { background: #f8f8f6; }
 .trace-step[aria-pressed=true] { background: #fff1e8; }
 .trace-step[aria-pressed=true] span { background: var(--orange); color: #261707; border-color: var(--orange); }
 .trace-step[aria-pressed=true] code { color: #9a3108; }
@@ -104,6 +108,8 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   flex: 1;
 }
 #trace-result { gap: 10px; flex-wrap: wrap; color: var(--green); min-width: 0; }
+#trace-result.pending { color: var(--sub); }
+#trace-result.pending svg { visibility: hidden; }
 #trace-result svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; }
 #trace-result code { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin-left: 9px; padding-left: 19px; border-left: 1px solid var(--line); }
 #saved-count { color: var(--sub); white-space: nowrap; }
@@ -197,7 +203,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   .top { gap: 20px; }
   nav { gap: 15px; }
   .tcp-steps { padding: 12px; }
-  .trace-step { gap: 3px 11px; padding: 12px 10px; }
+  .trace-step { gap: 3px 11px; padding: 7px 10px; }
   .trace-step:not(:last-child)::after { left: 23.5px; }
   .trace-step code { font-size: 12px; }
   .trace-step b { font-size: 15px; }
@@ -214,8 +220,11 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   #tcp-diagram { grid-template-columns: 100%; }
   .tcp-art { border-right: 0; border-bottom: 1px solid var(--line); }
   .tcp-drawing { max-width: 586px; }
-  .tcp-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .trace-step { padding: 10px; }
+  .tcp-steps { display: flex; gap: 0; }
+  .trace-step { grid-template-columns: 28px 1fr auto; gap: 11px; }
+  .trace-step span { grid-row: auto; }
+  .trace-step b, .trace-step code { align-self: center; }
+  .trace-step { padding: 6px 10px; }
   .trace-step:not(:last-child)::after { display: none; }
   .tcp-outcome, #message-form { padding: 16px 19px; }
   #trace-result { display: grid; grid-template-columns: 22px auto; gap: 3px 10px; }
@@ -236,13 +245,14 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   #server-title { font-size: clamp(30px, 8.6vw, 44px); line-height: 1.08; }
   #server .intro p { line-height: 1.45; }
   .tcp-bar { display: block; padding: 16px 16px 0; }
-  .tcp-views { height: 45px; gap: 20px; }
+  .tcp-bar h2 { font-size: clamp(17px, 5.1vw, 21px); }
+  .tcp-views { height: 43px; gap: 20px; }
   .tcp-views button { font-size: 12px; }
   .tcp-drawing .tcp-node { font-size: 20px; }
   .tcp-drawing .boundary, .tcp-drawing .id { font-size: 17px; }
   .tcp-drawing .tcp-sub, .tcp-drawing .cmd { font-size: 16px; }
-  .tcp-steps { display: flex; padding: 9px; gap: 0; }
-  .trace-step { padding: 8px 5px; grid-template-columns: 23px 1fr auto; gap: 7px; border-radius: 6px; }
+  .tcp-steps { padding: 6px 9px; }
+  .trace-step { padding: 6px 5px; grid-template-columns: 23px 1fr auto; gap: 7px; border-radius: 6px; }
   .trace-step span { grid-row: auto; font-size: 10px; line-height: 21px; }
   .trace-step b { align-self: center; font-size: 13px; }
   .trace-step code { align-self: center; font-size: 10.5px; letter-spacing: -.35px; white-space: nowrap; }

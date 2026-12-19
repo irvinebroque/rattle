@@ -2,12 +2,12 @@
   <div class="intro">
     <div>
       <h1 id="server-title">Rattle on Cloudflare Workers<span>.</span></h1>
-      <p>A <a href="https://github.com/anthropics/rattle">Rattle</a> TCP server compiled to WebAssembly with Emscripten. Follow its POSIX calls.</p>
+      <p>A TCP server written in <a href="https://github.com/anthropics/rattle">Rattle</a> and compiled to WebAssembly with Emscripten.</p>
     </div>
   </div>
   <article class="tcp-demo" aria-labelledby="experiment-title">
     <div class="tcp-bar">
-      <h2 id="experiment-title">One file, three TCP clients</h2>
+      <h2 id="experiment-title">The program exits. The file stays.</h2>
       <div class="tcp-views" role="group" aria-label="Experiment views">
         <button id="show-diagram" aria-pressed="true" aria-controls="tcp-diagram">Diagram</button>
         <button id="show-source" aria-pressed="false" aria-controls="tcp-code">server.rt</button>
@@ -61,7 +61,8 @@
           <path id="tcp-flow" />
           <path id="tcp-storage" d="M400 171h60" />
           <text id="tcp-op" x="429" y="155" class="cmd"></text>
-          <g transform="translate(352 167) scale(1.14) translate(-220 -62)">
+          <path id="tcp-ghost" d="M306 145l46-21 46 21v44l-46 23-46-23Zm0 0 46 22 46-22m-46 22v45" stroke="#939b97" stroke-dasharray="4 5" />
+          <g id="tcp-guest" transform="translate(352 167) scale(1.14) translate(-220 -62)">
             <path fill="#bd440b" d="m180 55 40-18 40 18v24l-40 20-40-20Z"/>
             <path fill="#ff6a2b" d="m180 55 40 18v26l-40-20Z"/>
             <path fill="#ffae77" d="m180 55 40-18 40 18-40 18Z"/>
@@ -80,8 +81,12 @@
             <ellipse cx="370" cy="41" rx="33" ry="12" fill="#fff"/>
             <path d="M348 56v1m0 12v1m0 13v1" stroke-width="3"/>
           </g>
+          <g id="tcp-kept" stroke="#fff" stroke-width="2.5">
+            <circle cx="546" cy="132" r="13" fill="#16724e"/>
+            <path d="m540 132 4 4 8-9"/>
+          </g>
           <text class="tcp-node" x="352" y="239">Rattle server</text>
-          <text x="352" y="258" class="tcp-sub">WebAssembly</text>
+          <text x="352" y="258" class="tcp-sub" id="tcp-memory">WebAssembly</text>
           <text class="tcp-node" x="510" y="239">SQLite</text>
           <text x="510" y="258" class="tcp-sub" id="tcp-file">page</text>
         </svg>
@@ -89,8 +94,9 @@
       <div class="tcp-steps" role="group" aria-label="Inspect a step in this run">
         <button class="trace-step" disabled><span>01</span><b>A waits for input</b><code>epoll_wait</code></button>
         <button class="trace-step" disabled><span>02</span><b>B writes while A waits</b><code>write → fsync → rename</code></button>
-        <button class="trace-step" disabled><span>03</span><b>A resumes and reads</b><code>open → read</code></button>
-        <button class="trace-step" disabled><span>04</span><b>C reads in a fresh Wasm instance</b><code>open → read</code></button>
+        <button class="trace-step" data-read disabled><span>03</span><b>A reads the file</b><code>open → read</code></button>
+        <button class="trace-step" disabled><span>04</span><b>Both programs exit</b><code>0 running</code></button>
+        <button class="trace-step" data-read disabled><span>05</span><b>C starts with new memory</b><code>open → read</code></button>
       </div>
     </div>
     <div id="tcp-code" hidden>
@@ -110,12 +116,12 @@
     <div class="tcp-outcome" hidden>
       <div id="trace-result" role="status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-        <b>Both reads matched</b>
+        <b id="result-label"></b>
         <code><bdi id="saved-value"></bdi> <span id="saved-count"></span></code>
       </div>
       <div class="tcp-actions">
         <button id="new-run">New run</button>
-        <button id="replay-trace" class="primary">
+        <button id="replay-trace" class="primary" title="Replay the recorded events at a slower speed">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.3 8A7 7 0 1 1 4 14"/></svg>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12m6-12v12"/></svg>
           <span>Replay run</span>
@@ -124,7 +130,7 @@
     </div>
   </article>
   <div class="tcp-caption">
-    <span id="demo-note" role="status">Each run uses an isolated Durable Object and clears its file afterward.</span>
+    <span id="demo-note" role="status">Each TCP connection gets its own memory. All three share one file in SQLite.</span>
     <div id="event-step" role="group" aria-label="Inspect individual events" hidden>
       <button id="event-prev" aria-label="Previous event">←</button>
       <code id="event-label" aria-live="polite"></code>
@@ -160,15 +166,15 @@
   </details>
   <div class="tcp-details">
     <div>
-      <h2>How B keeps working while A waits</h2>
-      <p>Rattle is a Rust-like language with built-in proofs. Its <a href="https://github.com/irvinebroque/rattle/tree/main/rattle/compiler/backend/codegen/emscripten">wasm32-unknown-emscripten backend</a> translates the checked program to C. Emscripten links it with libc and emits WebAssembly.</p>
-      <p>Client A sends part of a command. While the server waits for the remaining bytes, JavaScript Promise Integration (JSPI) suspends A’s WebAssembly instance. B can now save a file in the same Durable Object.</p>
-      <p>Emscripten connects the sockets to Workers TCP and mounts a directory backed by SQLite. B writes the file, calls <code>fsync</code> and renames it. The object waits for storage to commit before sending <code>OK</code>. A finishes its command, then C reads the same file in a fresh instance.</p>
+      <h2>How did C get your message?</h2>
+      <p>C sends only <code>GET</code> and <code>QUIT</code>. By then, the Rattle programs that served A and B have both exited. C starts a new copy of the same program with its own WebAssembly memory. It can’t read either earlier copy’s variables.</p>
+      <p>The file belongs to the Durable Object. Emscripten maps ordinary file calls to a directory backed by SQLite. C’s copy of the server opens <code>page</code> and reads the bytes B saved. The object stays up throughout the experiment and clears its files afterward.</p>
+      <p>The replay slows down the recorded events. The memory numbers identify distinct Wasm memories. Step through <code>wasm.exit</code> and <code>wasm.start</code> in the trace to see the handoff.</p>
       <a class="tcp-blog" href="https://blog.cloudflare.com/rust-workers-emscripten-target/">Read Guy Bedford and Mitch Foley’s post on Rust and Minecraft on Workers ↗</a>
     </div>
     <div id="linux">
       <h2>Compare with Linux</h2>
-      <p>The demo covers a subset of POSIX, Linux’s <code>epoll_wait</code> and the Durable Object’s <code>storage.sync()</code>.</p>
+      <p>Rattle’s <a href="https://github.com/irvinebroque/rattle/tree/main/rattle/compiler/backend/codegen/emscripten">Emscripten backend</a> translates the checked program to C and links it with libc. The demo covers a subset of POSIX. While A waits in <code>epoll_wait</code>, JavaScript Promise Integration (JSPI) lets B run. The Durable Object waits for <code>storage.sync()</code> before replying <code>OK</code>.</p>
       <p>We compile the same <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/server.rt">server.rt</a> for Linux and test it over TCP. Replay those <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/cases.json">five conversations</a> on Workers and compare the replies byte for byte.</p>
       <button id="run-linux" class="outline">Replay Linux tests</button>
       <span id="linux-status" role="status"></span>

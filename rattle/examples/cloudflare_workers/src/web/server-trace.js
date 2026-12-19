@@ -1,12 +1,13 @@
 // Descriptors are local to a Wasm instance. Keep the socket, file and
 // listener separate even when all three clients receive the same fd numbers.
-export function traceFrames(events, { wait, commit, resume, reopen }) {
-  const positions = [wait, commit, resume, reopen];
+export function traceFrames(events, { wait, commit, resume, idle, reopen }) {
+  const positions = [wait, commit, resume, idle, reopen];
   if (!positions.every((index, n) => Number.isInteger(index) && events[index] && index > (positions[n - 1] ?? -1))) {
     throw new Error("Incomplete trace");
   }
   const clients = ["A", "B", "C"].map(name => ({ name, label: "Idle", bytes: 0 }));
   let file = "No file";
+  const running = new Set();
   const frames = events.map(({ session, call, fd, result, path }, index) => {
     const client = clients[session - 1];
     const socket = fd === client.socket;
@@ -15,6 +16,17 @@ export function traceFrames(events, { wait, commit, resume, reopen }) {
     let source = "";
     let returning = false;
     switch (call) {
+      case "wasm.start":
+        client.memory = result;
+        client.label = "Start";
+        running.add(client);
+        source = "fn main(";
+        break;
+      case "wasm.exit":
+        client.label = "Closed";
+        running.delete(client);
+        source = "if run().is_ok()";
+        break;
       case "socket":
       case "bind":
       case "listen":
@@ -83,13 +95,19 @@ export function traceFrames(events, { wait, commit, resume, reopen }) {
         client.label = "Reply";
         break;
     }
-    const phase = session === 3 ? 3 : session === 2 ? 1 : index > commit ? 2 : 0;
-    return { client: client.name, labels: clients.map(c => c.label), bytes: client.bytes, op, source, returning, file, phase };
+    const phase = session === 3 ? 4 : index === idle ? 3 : session === 2 ? 1 : index > commit ? 2 : 0;
+    const memory = running.has(client) ? client.memory : running.values().next().value?.memory;
+    return {
+      client: client.name, labels: clients.map(c => c.label), bytes: client.bytes, op, source,
+      returning, file, phase, memory, active: running.size, exited: call === "wasm.exit",
+    };
   });
   return { frames, positions };
 }
 
 export function describeEvent({ call, result, fd, path, to }) {
+  if (call === "wasm.start") return ["wasm.start", "memory #" + result];
+  if (call === "wasm.exit") return ["wasm.exit", "exit " + result];
   if (call === "epoll_wait") return [`epoll_wait · fd ${fd}`, "waiting"];
   if (call === "ready") return [`epoll_wait · fd ${fd}`, result + " ready"];
   if (call === "storage.sync") return ["storage.sync()", "committed"];
