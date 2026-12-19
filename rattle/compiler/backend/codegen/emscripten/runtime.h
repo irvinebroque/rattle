@@ -12,6 +12,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#define F32(x) __builtin_bit_cast(float, (uint32_t)(x))
+#define BITS32(x) __builtin_bit_cast(uint32_t, (float)(x))
 #define F64(x) __builtin_bit_cast(double, (uint64_t)(x))
 #define BITS(x) __builtin_bit_cast(uint64_t, (double)(x))
 #define PTR(x) ((uint64_t)(uintptr_t)(x))
@@ -163,4 +165,14 @@ static int64_t sys_sendto(int fd, uint64_t p, size_t n, int flags, uint64_t addr
 static int64_t sys_open(uint64_t path, uint64_t flags, uint64_t mode, uint64_t len) {
     const uint32_t cwd = (uint32_t)-100;
     return sys_openat(cwd, path, flags, mode, len);
+}
+
+// A lossless Rattle f64-to-integer cast excludes negative zero and values
+// beyond the consecutive integers. Check the interval before any C cast.
+static double exact_integer(double value, double min, double limit) {
+    if (!(value >= min && value < limit) || __builtin_fabs(value) > 0x1p53 ||
+        __builtin_trunc(value) != value || (value == 0 && __builtin_signbit(value))) {
+        __builtin_trap();
+    }
+    return value;
 }

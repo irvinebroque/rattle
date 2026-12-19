@@ -36,7 +36,7 @@ struct Module<'a> {
     sizes: Vec<u64>,
     inputs: bool,
     threads: bool,
-    locals: String,
+    storage: Vec<(u64, u64, bool)>,
     declarations: String,
     code: String,
     init: String,
@@ -200,7 +200,7 @@ fn main() {
         sizes: Vec::new(),
         inputs: false,
         threads: false,
-        locals: String::new(),
+        storage: Vec::new(),
         declarations: String::new(),
         code: String::new(),
         init: String::new(),
@@ -230,14 +230,15 @@ fn main() {
                 i = 0;
             }
         }
+        // A static initializer can point to a function that no call names.
+        // Scan each one once, including statics reached by those functions.
+        while i == m.functions.len() && m.storage.len() < m.data.len() {
+            let index = m.storage.len();
+            let id = m.data[index];
+            m.global(index, data.get(&id));
+        }
     }
     eprintln!("Lowered {i} Rattle function instances");
-    let mut index = 0;
-    while index < m.data.len() {
-        let id = m.data[index];
-        m.global(index, data.get(&id));
-        index += 1;
-    }
     let mut out = String::from("#include \"runtime.h\"\n");
     for size in m.sizes {
         out.push_str(&format!(
@@ -256,9 +257,20 @@ fn main() {
             cols.max(1)
         ));
     }
+    // A function reached via a constant may itself spawn a thread.
+    let mut locals = String::new();
+    for (index, (align, size, local)) in m.storage.into_iter().enumerate() {
+        if m.threads && local {
+            locals.push_str(&format!("_Alignas({align}) uint8_t g{index}[{size}];\n"));
+        } else {
+            m.declarations.push_str(&format!(
+                "_Alignas({align}) static uint8_t g{index}[{size}];\n"
+            ));
+        }
+    }
     if m.threads {
         out.push_str("struct thread_locals {\n");
-        out.push_str(&m.locals);
+        out.push_str(&locals);
         out.push_str("};\n#include \"threads.h\"\n");
     } else {
         out.push_str("#define TLS(name) name\n#define TICK() ((void)0)\n");

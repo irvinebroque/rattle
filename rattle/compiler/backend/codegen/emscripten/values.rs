@@ -180,7 +180,25 @@ impl Module<'_> {
                     format!("(!({v}>0)?0:{v}>=UINT{width}_MAX?UINT{width}_MAX:(uint{width}_t){v})")
                 }
             }
-            Rvalue::Cast(ty, _, op) | Rvalue::TruncatingCast(ty, _, op) => {
+            Rvalue::Cast(Ty::Float(mir::Format::Binary64), Ty::Int(to), op) => {
+                let width = to.width();
+                assert!(width <= 64);
+                let bits = if to.is_signed() { width - 1 } else { width };
+                let min = if to.is_signed() {
+                    format!("-0x1p{bits}")
+                } else {
+                    String::from("0")
+                };
+                let c = self.number(target);
+                format!(
+                    "(({c})exact_integer(F64({}),{min},0x1p{bits}))",
+                    operand(op)
+                )
+            }
+            Rvalue::Cast(ty, to, op) | Rvalue::TruncatingCast(ty, to, op) => {
+                if matches!(ty, Ty::Float(_) | Ty::MaybeNan(_)) {
+                    panic!("unsupported floating point cast from {ty:?} to {to:?}");
+                }
                 format!("(({}){})", self.number(f.resolve(ty)), operand(op))
             }
             Rvalue::Unary(op, ty, x) => self.unary(f.resolve(ty), op, operand(x)),

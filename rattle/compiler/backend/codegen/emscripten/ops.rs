@@ -14,7 +14,9 @@ impl Module<'_> {
             View::Scalar(Ty::Int(mir::IntTy::I128)) => String::from("__int128_t"),
             View::Scalar(Ty::Int(i)) if i.is_signed() => format!("int{}_t", i.width()),
             View::Scalar(Ty::Isize) => String::from("int64_t"),
-            View::Scalar(Ty::Float(_) | Ty::MaybeNan(_)) => panic!("unsupported floating point"),
+            View::Scalar(Ty::Float(fmt) | Ty::MaybeNan(fmt)) => {
+                panic!("unsupported floating point {fmt:?}")
+            }
             _ => self.ctype(t),
         }
     }
@@ -64,14 +66,18 @@ impl Module<'_> {
     }
 
     pub fn binary(&mut self, t: Concrete, op: B, x: String, y: String) -> String {
-        if double(self.types.view(t)) {
-            let a = format!("F64({x})");
-            let b = format!("F64({y})");
+        if let View::Scalar(Ty::Float(fmt) | Ty::MaybeNan(fmt)) = self.types.view(t) {
+            let (read, bits) = match fmt {
+                Binary64 => ("F64", "BITS"),
+                mir::Format::Binary32 => ("F32", "BITS32"),
+            };
+            let a = format!("{read}({x})");
+            let b = format!("{read}({y})");
             return match op {
-                B::Add(_) => format!("BITS({a}+{b})"),
-                B::Sub(_) => format!("BITS({a}-{b})"),
-                B::Mul(_) => format!("BITS({a}*{b})"),
-                B::Div(_) => format!("BITS({a}/{b})"),
+                B::Add(_) => format!("{bits}({a}+{b})"),
+                B::Sub(_) => format!("{bits}({a}-{b})"),
+                B::Mul(_) => format!("{bits}({a}*{b})"),
+                B::Div(_) => format!("{bits}({a}/{b})"),
                 // Rattle keeps the first operand on ties, including signed zeros.
                 B::Min(_) => format!("(__builtin_isnan({a}) || {b} < {a} ? {y} : {x})"),
                 B::Max(_) => format!("(__builtin_isnan({a}) || {a} < {b} ? {y} : {x})"),

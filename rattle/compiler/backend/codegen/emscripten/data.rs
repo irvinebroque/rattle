@@ -27,26 +27,24 @@ impl Module<'_> {
             .unwrap();
         let t = env.resolve(ty).unwrap();
         let layout = self.types.layout(t).unwrap();
-        if self.threads && value.is_none() {
-            self.locals.push_str(&format!(
-                "_Alignas({}) uint8_t g{index}[{}];\n",
-                layout.align(),
-                layout.size().max(1)
-            ));
-            return;
-        }
-        self.declarations.push_str(&format!(
-            "_Alignas({}) static uint8_t g{index}[{}];\n",
-            layout.align(),
-            layout.size().max(1)
-        ));
+        self.storage
+            .push((layout.align(), layout.size().max(1), value.is_none()));
         if let Some(c) = value {
-            self.constant(t, c, format!("g{index}"));
+            self.constant(&env, t, c, format!("g{index}"));
         }
     }
 
-    fn constant(&mut self, t: Concrete, c: Constant<'_>, p: String) {
+    fn constant(&mut self, env: &Environment, t: Concrete, c: Constant<'_>, p: String) {
         match c {
+            Constant::Function(id, terms) => {
+                let mut args = Vec::new();
+                for term in terms {
+                    args.push(env.lookup(term).unwrap());
+                }
+                let index = intern(&mut self.functions, (id, args));
+                self.init
+                    .push_str(&format!("PUT(uint64_t,{p},0,PTR(&f{index}));"));
+            }
             Constant::Scalar(_, n) => {
                 let s = self.store(&p, 0, t, &literal(n));
                 self.init.push_str(&s);
@@ -70,14 +68,14 @@ impl Module<'_> {
                 } else {
                     for (i, field) in fields.enumerate() {
                         let (offset, ty) = self.field(t, variant, i as u64);
-                        self.constant(ty, field, format!("{p}+{offset}"));
+                        self.constant(env, ty, field, format!("{p}+{offset}"));
                     }
                 }
             }
             Constant::Repeat(_, count, element) => {
                 for i in 0..count {
                     let (offset, ty) = self.field(t, 0, i);
-                    self.constant(ty, element.get(), format!("{p}+{offset}"));
+                    self.constant(env, ty, element.get(), format!("{p}+{offset}"));
                 }
             }
             other => panic!("unsupported constant {other:?}"),
