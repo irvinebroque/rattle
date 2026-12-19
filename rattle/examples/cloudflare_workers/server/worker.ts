@@ -27,16 +27,33 @@ const active = new AsyncLocalStorage<EventEmitter>();
 const listener = createServer({ allowHalfOpen: true, pauseOnConnect: true }, client => {
   const receiver = active.getStore();
   if (!receiver) return client.destroy();
+  client.setTimeout(60_000, () => client.destroy());
   receiver.emit("connection", client);
 });
 listener.listen(port);
 
+// Session numbers follow accepted sockets, including when an fd is reused.
+// A single Rattle turn starts at a socket read. File operations belong to
+// that turn, but sends belong to the recipient, which can be a different peer.
+function traceRoom(events: Observation[]): Recorder {
+  const sockets = new Map<number, number>();
+  let next = 0;
+  let turn = 0;
+  return (call, fd, result, path, to) => {
+    if (events.length >= 256) return;
+    if (call === "accept" && result >= 0) sockets.set(result, ++next);
+    if (call === "read" && sockets.has(fd)) turn = sockets.get(fd)!;
+    if (call === "epoll_wait") turn = 0;
+    const session = call === "accept" ? sockets.get(result) : sockets.get(fd) ?? turn;
+    events.push({ session: session ?? 0, call, fd, result, path: path || undefined, to: to || undefined });
+    if (call === "close" && result === 0) sockets.delete(fd);
+  };
+}
+
 export class Room extends DurableObject {
-  private sessions = 0;
-  private sequence = 0;
+  private listening?: Promise<EventEmitter>;
+  private readonly connections = new Set<Socket>();
   private readonly trace: Observation[] = [];
-  // Identify the actual exported linear memories without retaining them.
-  private readonly memories = new WeakMap<WebAssembly.Memory, number>();
 
   // Only the browser experiment creates these one-use, private rooms.
   private get experiment() {
@@ -45,71 +62,69 @@ export class Room extends DurableObject {
 
   async finishExperiment() {
     if (!this.experiment) throw new Error("Not an experiment");
+    this.listening = undefined;
     await this.ctx.storage.deleteAll();
     return this.trace;
   }
 
-  async connect(socket: Socket) {
-    if (this.sessions >= 8) return socket.close();
-    this.sessions++;
-    const session = ++this.sequence;
-    const memories = this.memories;
-    let published = false;
-    const record: Recorder | undefined = this.experiment ? (call, fd, result, path, to) => {
-      if (call === "rename" && result === 0) published = true;
-      if (this.trace.length < 160) {
-        this.trace.push({ session, call, fd, result, path: path || undefined, to: to || undefined });
+  // Resolve on listen, not when main returns. Every connect in this object
+  // hands its socket to this same SOCKFS listener, even after a quiet period.
+  private startServer() {
+    const ready = Promise.withResolvers<EventEmitter>();
+    const record = this.experiment ? traceRoom(this.trace) : undefined;
+    class Server extends EventEmitter {
+      listen(address: { port: number }) {
+        if (address.port !== port) throw new Error("Unexpected listen address");
+        ready.resolve(this);
       }
-    } : undefined;
-    try {
-      await onVolume(this.ctx.storage, async volume => {
-        const guest = await instantiate({
-          instantiateWasm(imports: WebAssembly.Imports, receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) {
-            const instance = new WebAssembly.Instance(program, imports);
-            if (record) {
-              const { memory } = instance.exports;
-              if (!(memory instanceof WebAssembly.Memory) || !(memory.buffer instanceof ArrayBuffer)) {
-                throw new Error("Expected a private Wasm memory");
-              }
-              const id = memories.get(memory) ?? session;
-              memories.set(memory, id);
-              record("wasm.start", -1, id);
-            }
-            receive(instance, program);
-            return instance.exports;
-          },
-        }) as Guest;
-        let connection: Promise<void> | undefined;
-        // workerd registers a port once per isolate. Dispatch that connection
-        // to the SOCKFS listener for this invocation only.
-        class Server extends EventEmitter {
-          listen(address: { port: number }) {
-            if (address.port !== port || connection) throw new Error("Unexpected listen address");
-            connection = active.run(this, () => handleAsNodeConnection(socket));
-            connection.catch(error => this.emit("error", error));
+      close() { this.removeAllListeners(); }
+    }
+    void onVolume(this.ctx.storage, async volume => {
+      const guest = await instantiate({
+        instantiateWasm(imports: WebAssembly.Imports, receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) {
+          const instance = new WebAssembly.Instance(program, imports);
+          record?.("wasm.start", -1, 0);
+          receive(instance, program);
+          return instance.exports;
+        },
+      }) as Guest;
+      let sends = 0;
+      let published = false;
+      guest.configure({
+        ...volume,
+        async sync() {
+          await volume.sync();
+          if (published) {
+            record?.("storage.sync", -1, 0);
+            published = false;
           }
-          close() { this.removeAllListeners(); }
-        }
-        let writes = 0;
-        guest.configure({
-          ...volume,
-          async sync() {
-            await volume.sync();
-            if (published) {
-              record?.("storage.sync", -1, 0);
-              published = false;
-            }
-            // Ready descriptors can run for a whole batch without waiting in epoll.
-            if (++writes % 8 === 0) await scheduler.wait(0);
-          },
-        }, { Server }, record);
-        const status = await guest._rattle_main();
-        record?.("wasm.exit", -1, status);
-        if (status !== 0 || !connection) throw new Error("Rattle session failed, exit " + status);
-        await connection;
-      });
+          // Yield even when a batch of descriptors stays ready.
+          if (++sends % 8 === 0) await scheduler.wait(0);
+        },
+      }, { Server }, record && ((call, fd, result, path, to) => {
+        if (call === "rename" && result === 0) published = true;
+        record(call, fd, result, path, to);
+      }));
+      const status = await guest._rattle_main();
+      record?.("wasm.exit", -1, status);
+      throw new Error("Rattle server exited with status " + status);
+    }).catch(error => {
+      ready.reject(error);
+      console.error("Rattle server stopped", error);
+      this.listening = undefined;
+      for (const socket of this.connections) void socket.close().catch(() => {});
+    });
+    return ready.promise;
+  }
+
+  async connect(socket: Socket) {
+    if (this.connections.size >= 8) return socket.close();
+    this.connections.add(socket);
+    try {
+      const server = await (this.listening ??= this.startServer());
+      await active.run(server, () => handleAsNodeConnection(socket));
     } finally {
-      this.sessions--;
+      this.connections.delete(socket);
       await socket.close().catch(() => {});
     }
   }

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "guest": "../../../../bin/rattle build --target wasm32-unknown-emscripten --native --memory-mib 8 --out-dir build server.rt",
+    "guest": "../../../../bin/rattle build --target wasm32-unknown-emscripten --native --memory-mib 8 --out-dir build .",
     "build": "cf build",
     "test": "RATTLE_TEST=1 cf build && tsc --noEmit && RATTLE_TEST=1 node --test test.mjs",
     "test:native": "bash test-native.sh",

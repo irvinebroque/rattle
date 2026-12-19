@@ -414,42 +414,45 @@ test("the POSIX demo traces real overlapping clients in isolated rooms", async (
     assert.equal(response.status, 200);
     const { passed, checks, bytes, replies, events, milestones } = await response.json();
     assert.equal(passed, true, JSON.stringify(checks));
-    assert.deepEqual(checks, { sockets: true, missing: true, overlap: true, publish: true, reopen: true, freshMemory: true, replies: true });
+    assert.deepEqual(checks, { server: true, subscription: true, publish: true, push: true, persisted: true, replies: true });
     assert.equal(bytes, Buffer.byteLength(value));
-    assert.deepEqual(replies, { initial: "EMPTY\n", publish: "OK\nBYE\n", resume: "VALUE " + value + "\nBYE\n", reopen: "VALUE " + value + "\nBYE\n" });
-    const { wait, commit, resume, idle, reopen } = milestones;
-    assert.ok(wait < commit && commit < resume && resume < idle && idle < reopen);
-    const starts = events.filter(e => e.call === "wasm.start");
-    assert.equal(new Set(starts.map(e => e.result)).size, 3);
-    assert.deepEqual(starts.map(e => e.session), [1, 2, 3]);
-    const active = new Set();
-    for (const event of events.slice(0, idle + 1)) {
-      if (event.call === "wasm.start") active.add(event.session);
-      if (event.call === "wasm.exit") {
-        assert.equal(event.result, 0);
-        assert.ok(active.delete(event.session));
-      }
-    }
-    assert.equal(active.size, 0);
-    assert.equal(events[idle].call, "wasm.exit");
-    const startC = events.indexOf(starts[2]);
-    assert.ok(idle < startC && startC < reopen);
-    assert.deepEqual([wait, commit, resume, reopen].map(i => [events[i].session, events[i].call]), [
-      [1, "epoll_wait"], [2, "storage.sync"], [1, "read"], [3, "read"],
+    assert.deepEqual(replies, {
+      watch: "WATCHING\n", publish: "OK\nBYE\n", update: "UPDATE " + value + "\n",
+      quit: "BYE\n", reopen: "VALUE " + value + "\nBYE\n",
+    });
+    const { watch, commit, notify, idle, reopen } = milestones;
+    assert.ok(watch < commit && commit < notify && notify < idle && idle < reopen);
+    assert.equal(events.filter(e => e.call === "wasm.start").length, 1);
+    assert.equal(events.filter(e => e.call === "wasm.exit").length, 0);
+    const listeners = events.filter(e => e.call === "listen");
+    assert.equal(listeners.length, 1);
+    const accepted = events.filter(e => e.call === "accept");
+    assert.deepEqual(accepted.map(e => e.session), [1, 2, 3]);
+    assert.ok(accepted.every(e => e.fd === listeners[0].fd));
+    assert.deepEqual([watch, commit, notify, idle, reopen].map(i => [events[i].session, events[i].call]), [
+      [1, "send"], [2, "storage.sync"], [1, "send"], [0, "epoll_wait"], [3, "read"],
     ]);
-    assert.equal(events[wait].fd, events.find(e => e.session === 1 && e.call === "accept").result);
-    for (const i of [resume, reopen]) {
-      const open = events.find(e => e.session === events[i].session && e.call === "open" && e.result >= 0);
-      assert.equal(events[i].fd, open.result);
-      assert.ok(events[i].result > 0);
+    const alice = accepted[0].result;
+    assert.equal(events[watch].fd, alice);
+    assert.equal(events[notify].fd, alice);
+    // A complete WATCH is the only input from Alice until her notification.
+    assert.equal(events.slice(0, notify).filter(e => e.call === "read" && e.fd === alice)
+      .reduce((sum, e) => sum + e.result, 0), Buffer.byteLength("WATCH\n"));
+    assert.equal(events.slice(commit, notify + 1).filter(e => e.call === "send" && e.fd === alice)
+      .reduce((sum, e) => sum + e.result, 0), Buffer.byteLength("UPDATE ") + bytes);
+    for (const { session, result } of accepted.slice(0, 2)) {
+      assert.ok(events.slice(notify + 1, idle).some(e => e.session === session && e.fd === result && e.call === "close"));
     }
+    assert.ok(idle < events.indexOf(accepted[2]));
+    assert.equal(events.filter(e => e.call === "open" && e.path === "page").length, 1);
+    const open = events.find(e => e.session === 3 && e.call === "open" && e.path === "page");
+    assert.equal(events[reopen].fd, open.result);
+    assert.ok(events[reopen].result > 0);
     const sequence = events.filter(e => e.session === 2 && ["open", "write", "fsync", "rename", "storage.sync"].includes(e.call));
     assert.deepEqual(sequence.map(e => e.call), ["open", "write", "fsync", "rename", "storage.sync"]);
     assert.equal(sequence[1].result, bytes);
     assert.equal(sequence[3].path, "next");
     assert.equal(sequence[3].to, "page");
-    assert.equal(events.filter(e => e.call === "accept").length, 3);
-    assert.equal(events.filter(e => e.call === "open" && e.path === "page" && e.result >= 0).length, 2);
   }));
   if (before !== undefined) assert.equal(await shared(), before);
 });

@@ -1,48 +1,40 @@
 // Only bundled by npm test. A service binding delivers a real Workers TCP
 // connection to the same ingress function as Spectrum.
+import { exchange, lineClient } from "./client";
 import ingress from "./worker";
 export { Room } from "./worker";
 
-function client(ctx: ExecutionContext, other = false): Socket {
-  const target = other ? ctx.exports.Room.getByName("other") : ctx.exports.default;
+function client(ctx: ExecutionContext, room?: string): Socket {
+  const target = room ? ctx.exports.Room.getByName(room) : ctx.exports.default;
   return target.connect("server.internal:7000", { allowHalfOpen: true });
 }
 
 async function overlap(ctx: ExecutionContext): Promise<Response> {
-  const slow = client(ctx);
-  const writer = slow.writable.getWriter();
-  const reader = slow.readable.getReader();
-  const text = new TextDecoder();
-  const bytes = new TextEncoder();
-  let buffer = "";
-  async function line() {
-    while (!buffer.includes("\n")) {
-      const { done, value } = await reader.read();
-      if (done) throw new Error("Unexpected EOF");
-      buffer += text.decode(value);
-    }
-    const n = buffer.indexOf("\n") + 1;
-    const result = buffer.slice(0, n);
-    buffer = buffer.slice(n);
-    return result;
-  }
-  try {
-    await writer.write(bytes.encode("PING\nPU"));
-    const first = await line();
-    const second = await exchange(client(ctx), bytes.encode("PUT fast\nGET\nQUIT\n"));
-    await writer.write(bytes.encode("T slow\nGET\nQUIT\n"));
-    await writer.close();
-    return new Response(first + second + await line() + await line() + await line());
-  } finally {
-    await slow.close().catch(() => {});
-  }
+  const slow = lineClient(client(ctx));
+  await slow.send("PING\nPU");
+  const first = await slow.line();
+  const second = await exchange(client(ctx), "PUT fast\nGET\nQUIT\n");
+  await slow.send("T slow\nGET\n");
+  return new Response(first + second + await slow.line() + await slow.line() + await slow.quit());
 }
 
-async function exchange(socket: Socket, data: Uint8Array): Promise<string> {
-  const writer = socket.writable.getWriter();
-  await writer.write(data);
-  await writer.close();
-  return new Response(socket.readable).text();
+async function subscribers(ctx: ExecutionContext) {
+  const send = (text: string, room?: string) => exchange(client(ctx, room), text);
+  async function subscribe() {
+    const watcher = lineClient(client(ctx));
+    await watcher.send("WATCH\r\n");
+    return { ...watcher, ack: await watcher.line() };
+  }
+  // Concurrent cold connects must share one startup and one listener.
+  const [a, b] = await Promise.all([subscribe(), subscribe()]);
+  const replies = [
+    a.ack, b.ack, await send("PUT private\n", "private"),
+    await send("PUT bad\x1bvalue\nPUT one\n"),
+    await a.line(), await b.line(), await b.quit(),
+    await send("PUT two\n"), await a.line(), await a.quit(),
+    await send("GET\n"), await send("GET\n", "private"),
+  ];
+  return new Response(replies.join(""));
 }
 
 export default {
@@ -50,13 +42,14 @@ export default {
   async fetch(request, _env, ctx): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/overlap") return overlap(ctx);
+    if (path === "/subscribers") return subscribers(ctx);
     if (path === "/quit") {
       const socket = client(ctx);
       const writer = socket.writable.getWriter();
       await writer.write(new TextEncoder().encode("QUIT\n"));
       return new Response(socket.readable);
     }
-    const reply = await exchange(client(ctx, path === "/other"), new Uint8Array(await request.arrayBuffer()));
+    const reply = await exchange(client(ctx, path === "/other" ? "other" : undefined), new Uint8Array(await request.arrayBuffer()));
     return new Response(reply);
   },
 } satisfies ExportedHandler;

@@ -55,16 +55,17 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 .tcp-drawing .boundary { font-weight: 550; fill: #49514e; }
 .tcp-drawing .tcp-node { font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -.3px; }
 .tcp-drawing .id { font-weight: 600; }
+.tcp-drawing .tcp-name { font: 550 13px -apple-system, BlinkMacSystemFont, sans-serif; }
 .tcp-drawing .cmd { font-size: 12px; fill: #5b6362; font-weight: 500; }
 .tcp-drawing .wire, #tcp-storage { stroke: #9da5a3; stroke-width: 1.45; stroke-dasharray: 4 5; }
+.tcp-drawing .wire.connected { stroke: #cd8358; stroke-dasharray: none; }
 .tcp-client.current circle { fill: var(--orange); stroke: var(--orange); }
 .tcp-client.current .cmd, #tcp-op { fill: #b53708; font-weight: 650; }
 #tcp-flow, #tcp-storage.active { stroke: #e75116; stroke-width: 2.5; stroke-dasharray: none; marker-end: url(#flow-arrow); }
 .returning #tcp-flow, .returning #tcp-storage.active { marker-end: none; marker-start: url(#flow-arrow); }
 
-#tcp-ghost, #tcp-kept, .stopped #tcp-guest, .stopped #tcp-storage { display: none; }
-.stopped #tcp-ghost, .kept #tcp-kept { display: block; }
-.stopped .wire { opacity: .3; }
+#tcp-kept { display: none; }
+.kept #tcp-kept { display: block; }
 .kept #tcp-file { fill: var(--green); font-weight: 650; }
 .tcp-steps { display: flex; flex-direction: column; padding: 10px 20px; }
 .trace-step {
@@ -147,6 +148,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 
 .tcp-access { border-top: 1px solid var(--line); }
 .tcp-access p, #public-terminal p { font-size: 15px; }
+.tcp-access p { max-width: 62ch; }
 #public-terminal summary { width: fit-content; }
 #public-terminal { border-bottom: 1px solid var(--line); }
 #public-form { margin: 15px 0; gap: 10px; }
@@ -249,7 +251,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   .tcp-views { height: 43px; gap: 20px; }
   .tcp-views button { font-size: 12px; }
   .tcp-drawing .tcp-node { font-size: 20px; }
-  .tcp-drawing .boundary, .tcp-drawing .id { font-size: 17px; }
+  .tcp-drawing .boundary, .tcp-drawing .id, .tcp-drawing .tcp-name { font-size: 17px; }
   .tcp-drawing .tcp-sub, .tcp-drawing .cmd { font-size: 16px; }
   .tcp-steps { padding: 6px 9px; }
   .trace-step { padding: 6px 5px; grid-template-columns: 23px 1fr auto; gap: 7px; border-radius: 6px; }

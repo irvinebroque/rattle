@@ -232,7 +232,7 @@ function renderServer(panel, full = false) {
   let inside = false;
   if (full) return renderCode(catalog.source.server, null, panel);
   renderCode(catalog.source.server, null, panel, line => {
-    if (/^fn (publish|run)\(/.test(line)) inside = true;
+    if (/^fn (update|notify)\(/.test(line)) inside = true;
     if (!inside) return false;
     if (line === "}") inside = false;
     return true;

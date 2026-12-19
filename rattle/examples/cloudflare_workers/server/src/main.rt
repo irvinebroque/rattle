@@ -1,0 +1,187 @@
+// One listener and one subscription list for the whole room.
+#![dialect(Rust)]
+
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::os::fd::AsRawFd;
+use std::os::linux;
+
+fn publish(bytes: &[u8]) -> io::Result<()> {
+    let mut file = File::create("next")?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    file.close()?;
+    std::fs::rename("next", "page")
+}
+
+fn show(client: &mut TcpStream) -> io::Result<()> {
+    let mut file = match File::open("page") {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return client.write_all(b"EMPTY\n"),
+        Err(error) => return Err(error),
+    };
+    let mut bytes = [0u8; 1024];
+    let mut end = 0;
+    while end < bytes.len() {
+        let n = file.read(&mut bytes[end..])?;
+        if n == 0 {
+            break;
+        }
+        end += n;
+    }
+    client.write_all(b"VALUE ")?;
+    client.write_all(&bytes[..end])?;
+    client.write_all(b"\n")
+}
+
+// The page is shared with terminal users. Reject ASCII control characters
+// before a message can be stored and replayed over a later connection.
+fn message(bytes: &[u8]) -> bool {
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] < 32 || bytes[i] == 127 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+struct Client {
+    socket: TcpStream,
+    watching: bool,
+    line: [u8; 1024],
+    used: usize,
+    commands: usize,
+}
+
+// A WATCH subscribes to writes by other clients. Backpressure or a disconnect
+// on one socket must not interrupt publishing to the remaining subscribers.
+fn update(socket: &mut TcpStream, value: &[u8]) -> io::Result<()> {
+    socket.write_all(b"UPDATE ")?;
+    socket.write_all(value)?;
+    socket.write_all(b"\n")
+}
+
+fn notify(others: &mut [Option<Client>], value: &[u8]) {
+    for slot in others {
+        if let Some(peer) = slot {
+            if peer.watching && update(&mut peer.socket, value).is_err() {
+                *slot = None;
+            }
+        }
+    }
+}
+
+// Process one ready chunk, retaining partial lines across turns.
+fn receive(client: &mut Client, others: &mut [Option<Client>]) -> io::Result<bool> {
+    let mut chunk = [0u8; 256];
+    let count = match client.socket.read(&mut chunk) {
+        Ok(0) => return Ok(false),
+        Ok(n) => n,
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(true),
+        Err(e) => return Err(e),
+    };
+    for &byte in &chunk[..count] {
+        if byte != b'\n' {
+            if client.used == client.line.len() {
+                client.socket.write_all(b"ERR length\n")?;
+                return Ok(false);
+            }
+            client.line[client.used] = byte;
+            client.used += 1;
+            continue;
+        }
+        if client.used != 0 && client.line[client.used - 1] == b'\r' {
+            client.used -= 1;
+        }
+        match &client.line[..client.used] {
+            [b'P', b'I', b'N', b'G'] => client.socket.write_all(b"PONG\n")?,
+            [b'G', b'E', b'T'] => show(&mut client.socket)?,
+            [b'W', b'A', b'T', b'C', b'H'] => {
+                client.watching = true;
+                client.socket.write_all(b"WATCHING\n")?;
+            }
+            [b'P', b'U', b'T', b' ', value @ ..] => {
+                if !message(value) {
+                    client.socket.write_all(b"ERR text\n")?;
+                } else if publish(value).is_ok() {
+                    notify(others, value);
+                    client.socket.write_all(b"OK\n")?;
+                } else {
+                    client.socket.write_all(b"ERR storage\n")?;
+                }
+            }
+            [b'Q', b'U', b'I', b'T'] => {
+                client.socket.write_all(b"BYE\n")?;
+                return Ok(false);
+            }
+            _ => client.socket.write_all(b"ERR command\n")?,
+        }
+        client.used = 0;
+        client.commands += 1;
+        if client.commands == 64 {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+// Linux x86-64 packs EPOLLIN and eight bytes of user data into 12 bytes.
+// Tag 0 identifies the listener. Tags 1 through 8 identify client slots.
+fn register(queue: u32, fd: i32, tag: u8) -> bool {
+    let event = [1u8, 0, 0, 0, tag, 0, 0, 0, 0, 0, 0, 0];
+    linux::epoll_ctl_add(queue, 1, fd as u32, Some(&event)) == 0
+}
+
+fn accept(listener: &TcpListener, queue: u32, clients: &mut [Option<Client>]) -> io::Result<()> {
+    let (socket, _) = listener.accept()?;
+    socket.set_nonblocking(true)?;
+    for i in 0..clients.len() {
+        if clients[i].is_none() {
+            if register(queue, socket.as_raw_fd(), (i + 1) as u8) {
+                clients[i] = Some(Client {
+                    socket, watching: false, line: [0; 1024], used: 0, commands: 0,
+                });
+            }
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn run() -> io::Result<()> {
+    let address = SocketAddr::from(([127, 0, 0, 1], 7000));
+    let listener = TcpListener::bind(address)?;
+    let queue = linux::epoll_create1(0);
+    if queue < 0 || !register(queue as u32, listener.as_raw_fd(), 0) {
+        return Err(io::Error::from_raw_os_error(5));
+    }
+    let mut clients = [None, None, None, None, None, None, None, None];
+    loop {
+        let mut event = [0u8; 12];
+        let n = linux::epoll_wait(queue as u32, &mut event, 1, 0xffff_ffff);
+        if n == -4 {
+            continue;
+        }
+        if n != 1 {
+            return Err(io::Error::from_raw_os_error(5));
+        }
+        let tag = event[4] as usize;
+        if tag == 0 {
+            let _ = accept(&listener, queue as u32, &mut clients);
+        } else if tag <= clients.len() {
+            let slot = tag - 1;
+            if let Some(mut client) = clients[slot].take() {
+                if let Ok(true) = receive(&mut client, &mut clients) {
+                    clients[slot] = Some(client);
+                }
+            }
+        }
+    }
+}
+
+fn main() -> u8 {
+    if run().is_ok() { 0 } else { 1 }
+}

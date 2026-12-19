@@ -46,8 +46,8 @@ try {
     await page.locator("#tcp-online.live").waitFor();
     await page.locator("#show-source").click();
     const source = await page.locator("#tcp-source").innerText();
-    assert.match(source, /fn publish/);
-    assert.match(source, /TcpListener::bind/);
+    assert.match(source, /fn notify/);
+    assert.match(source, /peer.watching && update/);
     assert.equal(await page.locator("#copy-tcp code").textContent(), "nc rattle.roundtrip.cloud 7000");
     assert.equal(await page.locator(".tcp-blog").getAttribute("href"), "https://blog.cloudflare.com/rust-workers-emscripten-target/");
     if (viewport.width === 390) {

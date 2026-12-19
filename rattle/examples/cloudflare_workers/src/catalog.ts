@@ -1,4 +1,4 @@
-import server from "../server/server.rt?raw";
+import server from "../server/src/main.rt?raw";
 import build from "../build/evidence.json";
 import cat from "../../../tests/programs/cat/src/main.rt?raw";
 import head from "../../../tests/programs/head/src/main.rt?raw";

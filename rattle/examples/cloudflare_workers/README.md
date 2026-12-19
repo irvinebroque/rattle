@@ -1,13 +1,13 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. A TCP client waits mid-command while a second saves your message. Watch both copies of the Rattle server exit. A third starts with its own memory and recovers the message from the same SQLite-backed file. Click a step in the diagram to pause replay. Switch to **Trace** to inspect individual calls and **server.rt** to see the corresponding Rattle source. Each run uses a separate room and clears it afterward.
+[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. One Rattle program handles three TCP clients inside a Durable Object. Alice subscribes with `WATCH`. When Bob saves your message, Rattle pushes it to Alice’s open socket. Charlie connects later and reads the file from SQLite. Select a step in the replay, then open **Trace** or **main.rt** to inspect the recorded calls or the corresponding Rattle source. The demo clears its private room after each run.
 
-**Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/server.rt). See [what the experiment measures](server/README.md#what-the-experiment-measures).
+**Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/src/main.rt). See [what the experiment measures](server/README.md#what-the-experiment-measures).
 
-To write to the shared room, expand **Browser terminal**, enter a public message and choose **Save & reconnect**. Read the same file from your terminal.
+To watch the public room, run the following command and type `WATCH`. In the homepage’s **Browser terminal**, enter a public message and choose **Save & reconnect**. Your terminal receives `UPDATE` and the message.
 
 ```sh
-printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
+nc rattle.roundtrip.cloud 7000
 ```
 
 **Anyone can read or overwrite this public file.** The direct TCP connection is unencrypted. The [Rattle server](server/README.md) uses the fork’s [in-tree backend](../../compiler/backend/codegen/emscripten), JSPI and SQLite storage in one Durable Object. The same Worker hosts the playground below.
@@ -29,7 +29,7 @@ From the repository root, use the fork’s [build driver](../../../bin/rattle). 
 export PATH="$PWD/bin:$PATH"
 rattle build --target wasm32 --out-dir dist rattle/tests/programs/head
 rattle build --target wasm32 --out-dir dist rattle/examples/cloudflare_workers/programs/scene.rt
-rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/examples/cloudflare_workers/server/server.rt
+rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/examples/cloudflare_workers/server
 ```
 
 Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.

@@ -1,4 +1,4 @@
-import { describeEvent, traceFrames } from "./server-trace.js";
+import { describeEvent, names, traceFrames } from "./server-trace.js";
 
 const el = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -12,11 +12,11 @@ const replay = el("replay-trace");
 const note = el("demo-note");
 const initialNote = note.textContent;
 const explanations = [
-  "A’s copy of Rattle pauses halfway through a command.",
-  "B runs in separate memory and saves the file in SQLite.",
-  "A resumes and reads the file B saved.",
-  "Both copies have exited. SQLite still holds the file.",
-  "C can’t access B’s memory. It gets your message by reopening the file in SQLite.",
+  "Rattle adds Alice’s socket to its list of watchers.",
+  "Bob writes the file. SQLite commits it while Alice stays connected.",
+  "Rattle sends the update to Alice over her open socket. She sends no GET.",
+  "Both sockets close. The same server waits for another connection.",
+  "Charlie joins later. Rattle opens the file in SQLite and reads Bob’s message.",
 ];
 const form = el("message-form");
 const outcome = document.querySelector(".tcp-outcome");
@@ -51,7 +51,7 @@ function renderTable(events) {
     const [call, result] = describeEvent(event);
     const row = append(fragment, "tr", "");
     append(row, "td", String(index + 1).padStart(2, "0"));
-    append(row, "td", "ABC"[event.session - 1]);
+    append(row, "td", names[event.session]);
     const select = append(append(row, "td", ""), "button", call);
     select.setAttribute("aria-label", `Inspect event ${index + 1}, ${call}`);
     append(row, "td", result);
@@ -70,25 +70,24 @@ function selectEvent(index) {
   cursor = index;
   const frame = frames[index];
   const [call, result] = describeEvent(events[index]);
-  el("event-label").textContent = `${index + 1}/${events.length} · ${frame.client} · ${call} → ${result}`;
+  el("event-label").textContent = `${index + 1}/${events.length} · ${names[events[index].session]} · ${call} → ${result}`;
   el("event-prev").disabled = index === 0;
   el("event-next").disabled = index === events.length - 1;
   steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i === frame.phase)));
   clients.forEach((node, i) => {
-    node.classList.toggle("current", !frame.exited && "ABC"[i] === frame.client);
+    node.classList.toggle("current", frame.connected && "ABC"[i] === frame.client);
+    el("wire-" + "ABC"[i]).classList.toggle("connected", frame.active.includes("ABC"[i]));
     node.querySelector(".cmd").textContent = frame.labels[i];
   });
-  if (frame.exited) el("tcp-flow").removeAttribute("d");
+  if (!frame.connected) el("tcp-flow").removeAttribute("d");
   else el("tcp-flow").setAttribute("d", el("wire-" + frame.client).getAttribute("d"));
-  el("tcp-diagram").classList.toggle("stopped", frame.active === 0);
-  el("tcp-diagram").classList.toggle("kept", index >= milestones.idle);
+  el("tcp-diagram").classList.toggle("kept", index >= milestones.commit);
   el("trace-result").classList.toggle("pending", index < milestones.commit);
   el("result-label").textContent = index < milestones.commit ? "Your message"
-    : index < milestones.resume ? "Saved in SQLite"
-    : index < milestones.idle ? "A read the file"
-    : index < milestones.reopen ? "Still in SQLite"
-    : "C read the same message";
-  el("tcp-memory").textContent = frame.active === 0 ? "Stopped" : "Memory #" + frame.memory;
+    : index < milestones.notify ? "Saved in SQLite"
+    : index < milestones.reopen ? "Delivered to Alice"
+    : "Alice and Charlie got the same message";
+  el("tcp-clients").textContent = frame.active.length === 1 ? "1 client" : frame.active.length + " clients";
   note.textContent = explanations[frame.phase];
   el("tcp-diagram").classList.toggle("returning", frame.returning);
   el("tcp-storage").classList.toggle("active", !!frame.op);
@@ -128,7 +127,7 @@ function inspect(index) {
 }
 
 // The pauses are reading time. The positions come from this run's
-// verified observations, including the wait spanning the SQLite commit.
+// verified observations, including the send on Alice's open socket.
 function advance() {
   selectEvent(playback.positions[nextStep++]);
   if (nextStep === playback.positions.length) {
@@ -136,7 +135,7 @@ function advance() {
     timer = undefined;
     playLabel("Replay run");
   } else {
-    timer = setTimeout(advance, cursor === playback.milestones.idle ? 2450 : 1650);
+    timer = setTimeout(advance, cursor === playback.milestones.notify ? 2450 : 1650);
     playLabel("Pause");
   }
 }
@@ -157,15 +156,16 @@ function reset(renderSource) {
   el("event-label").textContent = "";
   el("event-count").textContent = "";
   rows.replaceChildren();
-  el("tcp-diagram").classList.remove("returning", "stopped", "kept");
-  el("tcp-memory").textContent = "WebAssembly";
+  el("tcp-diagram").classList.remove("returning", "kept");
+  el("tcp-clients").textContent = "WebAssembly";
+  for (const wire of all(".wire")) wire.classList.remove("connected");
   el("tcp-flow").removeAttribute("d");
   el("tcp-storage").classList.remove("active");
   el("tcp-op").textContent = "";
   el("tcp-file").textContent = "page";
   clients.forEach((node, i) => {
     node.classList.remove("current");
-    node.querySelector(".cmd").textContent = i === 1 ? "PUT" : "GET";
+    node.querySelector(".cmd").textContent = ["WATCH", "PUT", "GET"][i];
   });
   steps.forEach(step => {
     step.disabled = true;

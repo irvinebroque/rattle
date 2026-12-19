@@ -1,47 +1,49 @@
-// Descriptors are local to a Wasm instance. Keep the socket, file and
-// listener separate even when all three clients receive the same fd numbers.
-export function traceFrames(events, { wait, commit, resume, idle, reopen }) {
-  const positions = [wait, commit, resume, idle, reopen];
+// Each frame is the state after a single observation. The listener and
+// epoll belong to the room (session 0). A later accept can reuse an fd.
+export const names = ["Server", "Alice", "Bob", "Charlie"];
+
+export function traceFrames(events, { watch, commit, notify, idle, reopen }) {
+  const positions = [watch, commit, notify, idle, reopen];
   if (!positions.every((index, n) => Number.isInteger(index) && events[index] && index > (positions[n - 1] ?? -1))) {
     throw new Error("Incomplete trace");
   }
   const clients = ["A", "B", "C"].map(name => ({ name, label: "Idle", bytes: 0 }));
   let file = "No file";
-  const running = new Set();
+  let phase = 0;
   const frames = events.map(({ session, call, fd, result, path }, index) => {
     const client = clients[session - 1];
-    const socket = fd === client.socket;
-    const disk = fd === client.file;
+    const socket = client?.socket === fd;
+    const disk = client?.file === fd;
     let op = "";
     let source = "";
     let returning = false;
+    if (session === 2 && phase === 0) phase = 1;
+    if (index > commit && index <= notify && session === 1 && call === "send") phase = 2;
+    if (index > notify && call === "close" && socket) phase = 3;
+    if (session === 3) phase = 4;
     switch (call) {
       case "wasm.start":
-        client.memory = result;
-        client.label = "Start";
-        running.add(client);
         source = "fn main(";
-        break;
-      case "wasm.exit":
-        client.label = "Closed";
-        running.delete(client);
-        source = "if run().is_ok()";
         break;
       case "socket":
       case "bind":
       case "listen":
-        client.label = "Listen";
         source = "TcpListener::bind";
+        break;
+      case "epoll_create1":
+        source = "linux::epoll_create1";
+        break;
+      case "epoll_ctl":
+        source = "linux::epoll_ctl_add";
+        break;
+      case "epoll_wait":
+      case "ready":
+        source = "linux::epoll_wait";
         break;
       case "accept":
         client.socket = result;
         client.label = "TCP";
         source = "listener.accept";
-        break;
-      case "epoll_wait":
-      case "ready":
-        client.label = call === "ready" ? "Ready" : "Waiting";
-        source = socket ? "client.read(" : "listener.accept";
         break;
       case "open":
         if (result >= 0) client.file = result;
@@ -55,8 +57,8 @@ export function traceFrames(events, { wait, commit, resume, idle, reopen }) {
           source = "file.read(";
           returning = true;
         } else if (socket) {
-          client.label = session === 2 ? "PUT" : "GET";
-          source = "client.read(";
+          client.label = session === 1 ? (index < watch ? "WATCH" : "QUIT") : session === 2 ? "PUT" : "GET";
+          source = "client.socket.read(";
         }
         break;
       case "write":
@@ -77,7 +79,9 @@ export function traceFrames(events, { wait, commit, resume, idle, reopen }) {
           op = "close";
           if (session === 2) source = "file.close(";
         } else if (socket) {
+          client.socket = undefined;
           client.label = "Closed";
+          source = "receive(&mut client";
         }
         break;
       case "rename":
@@ -87,26 +91,39 @@ export function traceFrames(events, { wait, commit, resume, idle, reopen }) {
         break;
       case "storage.sync":
         op = "sync";
-        // The host waits for this barrier before sending Rattle's OK.
-        source = 'client.write_all(b"OK';
+        source = "notify(others, value)";
         break;
       case "send":
         returning = true;
-        client.label = "Reply";
+        if (session === 1 && index <= watch) {
+          client.label = "Watching";
+          source = 'write_all(b"WATCHING';
+        } else if (session === 1 && client.label !== "QUIT") {
+          client.label = "UPDATE";
+          source = index === notify ? "socket.write_all(value)" : "update(&mut peer.socket";
+        } else if (session === 2 && client.label === "PUT") {
+          client.label = "OK";
+          source = 'write_all(b"OK';
+        } else if (session === 3 && client.file !== undefined) {
+          client.label = "VALUE";
+          source = "show(&mut client.socket";
+        } else {
+          client.label = "BYE";
+          source = 'write_all(b"BYE';
+        }
         break;
     }
-    const phase = session === 3 ? 4 : index === idle ? 3 : session === 2 ? 1 : index > commit ? 2 : 0;
-    const memory = running.has(client) ? client.memory : running.values().next().value?.memory;
+    const active = clients.filter(c => c.socket !== undefined).map(c => c.name);
     return {
-      client: client.name, labels: clients.map(c => c.label), bytes: client.bytes, op, source,
-      returning, file, phase, memory, active: running.size, exited: call === "wasm.exit",
+      client: client?.name, labels: clients.map(c => c.label), bytes: client?.bytes, op, source,
+      returning, file, phase, active, connected: client?.socket !== undefined,
     };
   });
   return { frames, positions };
 }
 
 export function describeEvent({ call, result, fd, path, to }) {
-  if (call === "wasm.start") return ["wasm.start", "memory #" + result];
+  if (call === "wasm.start") return ["wasm.start", "server started"];
   if (call === "wasm.exit") return ["wasm.exit", "exit " + result];
   if (call === "epoll_wait") return [`epoll_wait · fd ${fd}`, "waiting"];
   if (call === "ready") return [`epoll_wait · fd ${fd}`, result + " ready"];

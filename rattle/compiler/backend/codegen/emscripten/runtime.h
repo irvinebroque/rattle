@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -128,6 +129,37 @@ static int64_t sys_bind(int fd, uint64_t addr, int len) {
 
 static int64_t sys_listen(int fd, int backlog) { return observed("listen", fd, listen(fd, backlog)); }
 
+static int64_t sys_ioctl_fionbio(int fd, int op, uint64_t p) {
+    if (op != 0x5421 || !p) return -22;
+    int enabled = GET(int, p, 0);
+    return result(ioctl(fd, FIONBIO, &enabled));
+}
+
+static int64_t sys_epoll_create1(int flags) {
+    return observed("epoll_create1", -1, epoll_create1(flags));
+}
+
+// The x86-64 verdict uses packed 12-byte events. Emscripten's libc may
+// align the opaque data field differently, so marshal it in both directions.
+static int64_t sys_epoll_ctl_add(int queue, int op, int fd, uint64_t p) {
+    if (op != EPOLL_CTL_ADD || !p) return -22;
+    struct epoll_event event = { .events = GET(uint32_t, p, 0) };
+    event.data.u64 = GET(uint64_t, p, 4);
+    return observed("epoll_ctl", fd, epoll_ctl(queue, op, fd, &event));
+}
+
+static int64_t sys_epoll_wait(int queue, uint64_t p, int max, int timeout) {
+    if (max <= 0) return -22;
+    struct epoll_event events[16];
+    observe("epoll_wait", queue, 0, NULL, NULL);
+    int n = epoll_wait(queue, events, max < 16 ? max : 16, timeout);
+    for (int i = 0; i < n; i++) {
+        PUT(uint32_t, p, 12*i, events[i].events);
+        PUT(uint64_t, p, 12*i+4, events[i].data.u64);
+    }
+    return observed("ready", queue, n);
+}
+
 // The Emscripten driver parks this stack via JSPI until a descriptor is ready.
 // A stalled peer cannot keep a session alive indefinitely.
 static int64_t ready(int fd, uint32_t events) {
@@ -146,9 +178,12 @@ static int64_t ready(int fd, uint32_t events) {
 }
 
 static int64_t sys_accept4(int fd, uint64_t addr, uint64_t len, int flags) {
-    int64_t status = ready(fd, EPOLLIN);
-    if (status) return status;
     int client = accept(fd, (struct sockaddr *)P(addr), (socklen_t *)P(len));
+    if (client < 0 && errno == EAGAIN) {
+        int64_t status = ready(fd, EPOLLIN);
+        if (status) return status;
+        client = accept(fd, (struct sockaddr *)P(addr), (socklen_t *)P(len));
+    }
     observe("accept", fd, client, NULL, NULL);
     if (client < 0) return result(client);
     struct linger flush = { 1, 1 };
@@ -159,7 +194,7 @@ static int64_t sys_accept4(int fd, uint64_t addr, uint64_t len, int flags) {
 static int64_t sys_read(int fd, uint64_t p, size_t n) {
     for (;;) {
         int count = read(fd, P(p), n);
-        if (count >= 0 || errno != EAGAIN) return observed("read", fd, count);
+        if (count >= 0 || errno != EAGAIN || (fcntl(fd, F_GETFL) & O_NONBLOCK)) return observed("read", fd, count);
         int64_t status = ready(fd, EPOLLIN);
         if (status) return status;
     }
@@ -174,7 +209,7 @@ static int64_t sys_sendto(int fd, uint64_t p, size_t n, int flags, uint64_t addr
     before_send();
     for (;;) {
         int count = send(fd, P(p), n, 0);
-        if (count >= 0 || errno != EAGAIN) return observed("send", fd, count);
+        if (count >= 0 || errno != EAGAIN || (fcntl(fd, F_GETFL) & O_NONBLOCK)) return observed("send", fd, count);
         int64_t status = ready(fd, EPOLLOUT);
         if (status) return status;
     }

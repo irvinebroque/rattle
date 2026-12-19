@@ -40,6 +40,13 @@ test("one socket parks while a second socket writes in the same object", async (
   });
 });
 
+test("Rattle notifies both watchers, isolates rooms and drops a departing watcher", async () => {
+  await boot(async send => {
+    assert.equal(await send("", "/subscribers"),
+      "WATCHING\nWATCHING\nOK\nERR text\nOK\nUPDATE one\nUPDATE one\nBYE\nOK\nUPDATE two\nBYE\nVALUE two\nVALUE private\n");
+  });
+});
+
 test("SQLite files survive a workerd restart and stay scoped to the room", async () => {
   const value = crypto.randomUUID();
   await boot(async send => {
