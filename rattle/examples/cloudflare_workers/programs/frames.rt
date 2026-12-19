@@ -1,0 +1,56 @@
+#![total]
+
+mod adler32;
+mod bits;
+mod deflate;
+mod huffman;
+mod parser;
+mod tables;
+mod zlib;
+
+ghost { use Rattle.frames.specs.Zlib as twin };
+
+fn bounded(input: &[u8]) -> Option<Vec<u8>>
+    ensures valid { (bytes : List ℕ) → result ≡ Some bytes → twin.decode input.now ≡ Some bytes }
+    ensures limit { (bytes : List ℕ) → result ≡ Some bytes → length bytes ≤ 65536 }
+{
+    let bytes = zlib::decode(input)?;
+    if bytes.len() > 65536 { None } else { Some(bytes) }
+}
+
+#[partial]
+#[unconfined]
+fn fill(buffer: &mut [u8]) -> Option<usize>
+    ensures { (size : ℕ) → result ≡ Some size → size ≤ length buffer.new }
+{
+    let mut used = 0;
+    while used < buffer.len() {
+        let Ok(size) = std::io::read(0, &mut buffer[used..]) else { return None };
+        if size == 0 { break; }
+        used += size;
+    }
+    Some(used)
+}
+
+#[partial]
+#[unconfined]
+fn main() -> u8 {
+    let mut count = 0usize;
+    let mut total = 0usize;
+    loop {
+        let mut header = [0; 2];
+        let Some(used) = fill(&mut header) else { return 1 };
+        if used == 0 && count > 0 { return 0; }
+        if used != 2 { return 2; }
+        let size = u16::from_be_bytes(header) as usize;
+        let mut frame = [0; 4096];
+        if count >= 16 || size > frame.len() { return 3; }
+        let Some(received) = fill(&mut frame[..size]) else { return 1 };
+        if received != size { return 2; }
+        let Some(bytes) = bounded(&frame[..size]) else { return 2 };
+        total += bytes.len();
+        if total > 1048576 { return 3; }
+        if std::io::write_all(1, &bytes).is_err() { return 1; }
+        count += 1;
+    }
+}

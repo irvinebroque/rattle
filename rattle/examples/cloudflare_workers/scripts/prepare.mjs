@@ -1,8 +1,8 @@
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 const format = "../zlib/format";
 const destination = process.argv[2];
-for (const name of ["adler32", "inflate"]) {
+for (const name of ["adler32", "inflate", "frames"]) {
   const dir = `${destination}/${name}`;
   const copy = (file) => {
     const source = readFileSync(`${format}/${file}`, "utf8");
@@ -34,6 +34,10 @@ for (const name of ["adler32", "inflate"]) {
       if (!/\.(antt|rt)$/.test(file) || file === "src/lib.rt") continue;
       mkdirSync(`${dir}/${file.slice(0, file.lastIndexOf("/"))}`, { recursive: true });
       copy(file);
+    }
+    if (name === "frames") {
+      cpSync("programs/Frames.antt", `${dir}/proofs/Invariants/Frames.antt`);
+      appendFileSync(`${dir}/proofs/Invariants.antt`, "\npub mod Frames\npub from Frames use *\n");
     }
   }
   cpSync(`programs/${name}.rt`, `${dir}/src/main.rt`);

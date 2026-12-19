@@ -4,12 +4,23 @@ import adler32 from "../build/adler32.wasm";
 import inflate from "../build/inflate.wasm";
 import scene from "../build/scene.wasm";
 import rust from "../build/rust.wasm";
+import stdio from "../build/stdio.wasm";
+import cp from "../build/cp.wasm";
+import frames from "../build/frames.wasm";
+import { copy } from "./files";
+import { frameOrigin } from "./origin";
+import { checkHost } from "./checks";
+import { firstLine } from "./duplex";
+import { ProgramExit, stream, StreamLimit } from "./streams";
 import { checksum } from "./baseline.js";
-import { OutputLimit, run } from "./runtime";
+import { emscripten, OutputLimit, run } from "./runtime";
 import { catalog } from "./catalog";
+import compatibility from "../build/compatibility.json";
 import page from "./web/index.html?raw";
 import styles from "./web/style.css?raw";
 import script from "./web/app.js?raw";
+
+export { RattleVolume } from "./volume";
 
 const maxBytes = 65536;
 const programs = { cat, head, adler32, inflate, scene };
@@ -18,7 +29,9 @@ const pages = new Map([
   ["/", [page, "text/html"]],
   ["/lab.css", [styles, "text/css"]],
   ["/lab.js", [script, "text/javascript"]],
+  ["/rattle.svg", ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#ff6227" d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2zM2 27l10 9H2z"/></svg>', "image/svg+xml"]],
   ["/api/build", [JSON.stringify(catalog), "application/json"]],
+  ["/api/compatibility", [JSON.stringify(compatibility), "application/json"]],
 ]);
 
 function asset([body, type]: string[], method: string) {
@@ -69,7 +82,9 @@ function execute(name: Program, engine: string, input: Uint8Array) {
   const capacity = { cat: input.length, head: input.length, adler32: 4, inflate: maxBytes, scene: 48000 }[
     name
   ];
-  const result = engine === "rattle" ? run(programs[name], input, capacity) : reference(engine, input);
+  const result = engine === "emscripten" ? emscripten(stdio, input)
+    : engine === "rattle-emscripten" ? run(programs[name], input, capacity, stdio)
+    : engine === "rattle" ? run(programs[name], input, capacity) : reference(engine, input);
   const { status, output, writes, read, memory } = result;
   if (name === "inflate" && status === 2) {
     return new Response("Invalid zlib stream. Send a complete RFC 1950 stream with its checksum.\n", {
@@ -98,13 +113,22 @@ function execute(name: Program, engine: string, input: Uint8Array) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
+    if (path === "/api/stream/head" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+      return firstLine(head, ctx, maxBytes);
+    }
+    if (path === "/api/conformance" && request.method === "POST") {
+      const report = await checkHost(cat, head, cp);
+      return Response.json(report, { status: report.ok ? 200 : 500 });
+    }
     const entry = pages.get(path);
     if (entry && (request.method === "GET" || request.method === "HEAD"))
       return asset(entry, request.method);
-    const route = /^\/api\/(cat|head|scene|inflate|adler32)(?:\/(js|rust|rattle))?$/.exec(path);
-    if (path !== "/" && (!route || (route[2] && route[1] !== "adler32"))) {
+    const route = /^\/api\/(cat|head|scene|inflate|adler32)(?:\/(js|rust|rattle|emscripten|rattle-emscripten))?$/.exec(path);
+    const proxy = path === "/api/proxy";
+    const live = proxy ? "inflate" : /^\/api\/stream\/(cat|head|inflate)$/.exec(path)?.[1];
+    if (path !== "/" && path !== "/api/cp" && !live && (!route || (route[2] && route[1] !== "adler32"))) {
       if (entry)
         return new Response("Use GET to read this resource.\n", {
           status: 405,
@@ -112,7 +136,8 @@ export default {
         });
       return new Response("Unknown program. Open / to see the available programs.\n", { status: 404 });
     }
-    if (request.method !== "POST") {
+    if (proxy && request.method !== "GET") return new Response("Use GET for the configured origin.\n", { status: 405, headers: { Allow: "GET" } });
+    if (!proxy && request.method !== "POST") {
       return new Response("Send a POST with the program input.\n", {
         status: 405,
         headers: { Allow: "POST" },
@@ -121,20 +146,59 @@ export default {
     const name = (route?.[1] ?? "cat") as Program;
     const limit = name === "inflate" ? 256 : name === "scene" ? 1 : maxBytes;
     try {
+      if (live) {
+        const program = live === "cat" ? "cat" : live === "head" ? "head" : "frames";
+        const budget = { cat: 8 * 1024 * 1024, head: maxBytes, frames: 1024 * 1024 }[program];
+        if (program === "cat" && Number(request.headers.get("Content-Length")) > budget)
+          throw new StreamLimit(`Read limit: ${budget} bytes.`);
+        let body = request.body;
+        if (proxy) {
+          body = env.FRAME_ORIGIN
+            ? await frameOrigin(new URL(env.FRAME_ORIGIN))
+            : new Response(await ctx.exports.RattleVolume.getByName("fixture-v1").fixture()).body;
+        }
+        const task = stream(program === "frames" ? frames : programs[program], body, { limit: budget });
+        await task.ready;
+        ctx.waitUntil(task.done.then(
+          (stats) => console.log({ program, ...stats }),
+          (error) => console.warn({ program, error: String(error) }),
+        ));
+        return new Response(task.readable, { headers: {
+          "Content-Type": "application/octet-stream", "Cache-Control": "no-store, no-transform",
+          "X-Content-Type-Options": "nosniff", "X-Rattle-Program": program, "X-Rattle-IO": "jspi",
+        } });
+      }
       const input = await readInput(request, limit);
       if (!input)
         return new Response(
           `Input exceeds ${limit.toLocaleString("en-US")} bytes. Send a smaller body.\n`,
           { status: 413 },
         );
+      if (path === "/api/cp") {
+        const result = copy(cp, input);
+        if (result.status || !result.truncated) throw new Error(`cp exited ${result.status} after ${result.calls.join(", ")}.`);
+        return new Response(result.output, { headers: {
+          "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff", "X-Rattle-Program": "cp", "X-Rattle-IO": "node:fs",
+        } });
+      }
       return execute(name, route?.[2] ?? "rattle", input);
     } catch (error) {
+      if (proxy) {
+        console.warn({ program: "proxy", failure: error instanceof Error ? error.name : "origin" });
+        return new Response("The frame origin failed or sent invalid data. Retry later.\n", { status: 502 });
+      }
+      if (live === "inflate" && error instanceof ProgramExit && error.status === 2)
+        return new Response("Invalid frame or expanded size. Send a two-byte length and a complete zlib member that expands to at most 64 KiB.\n", { status: 422 });
+      if (live === "inflate" && error instanceof ProgramExit && error.status === 3)
+        return new Response("Frame limit exceeded. Send up to 16 members of at most 4096 compressed bytes each.\n", { status: 413 });
+      if (error instanceof StreamLimit) return new Response(`${error.message} Send a shorter stream.\n`, { status: 413 });
       if (error instanceof OutputLimit)
         return new Response("Output exceeds 65,536 bytes. Compress a smaller payload.\n", { status: 413 });
-      console.error({ program: name, error: error instanceof Error ? error.message : "Unknown failure" });
+      console.error({ program: live ?? (path === "/api/cp" ? "cp" : name), error: error instanceof Error ? error.message : "Unknown failure" });
       return new Response("The program failed. Retry with a smaller input or report the CF-Ray ID.\n", {
         status: 500,
       });
     }
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;

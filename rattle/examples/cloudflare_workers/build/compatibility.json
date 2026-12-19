@@ -1,0 +1,836 @@
+[
+  {
+    "program": "first_programs/bank",
+    "bytes": 266427,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 164 B stdout"
+  },
+  {
+    "program": "first_programs/bowling_night",
+    "bytes": 346908,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/dungeon_crawl",
+    "bytes": 279961,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/fraction_arithmetic",
+    "bytes": 304402,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 320 B stdout"
+  },
+  {
+    "program": "first_programs/game_of_life",
+    "bytes": 290997,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 429 B stdout"
+  },
+  {
+    "program": "first_programs/generic_search_tree",
+    "result": "check",
+    "detail": "error: can't read /rattle/tests/first_programs/generic_search_tree/src/main.rs: No such file or directory (os error 2)"
+  },
+  {
+    "program": "first_programs/grades",
+    "bytes": 381273,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 297 B stdout"
+  },
+  {
+    "program": "first_programs/grocery_receipt",
+    "bytes": 399851,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/library_loans",
+    "bytes": 361722,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 393 B stdout"
+  },
+  {
+    "program": "first_programs/life",
+    "bytes": 255690,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 284 B stdout"
+  },
+  {
+    "program": "first_programs/lunar_lander",
+    "bytes": 305396,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 521 B stdout"
+  },
+  {
+    "program": "first_programs/matrix_product",
+    "bytes": 361187,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/maze",
+    "bytes": 322688,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 157 B stdout"
+  },
+  {
+    "program": "first_programs/maze_solver",
+    "bytes": 305249,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 164 B stdout"
+  },
+  {
+    "program": "first_programs/meter_ring_buffer",
+    "bytes": 337897,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/prime_explorer",
+    "bytes": 307034,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 393 B stdout"
+  },
+  {
+    "program": "first_programs/rpn",
+    "bytes": 321067,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 259 B stdout"
+  },
+  {
+    "program": "first_programs/search_tree",
+    "bytes": 322825,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 175 B stdout"
+  },
+  {
+    "program": "first_programs/sequences",
+    "bytes": 307519,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 360 B stdout"
+  },
+  {
+    "program": "first_programs/settings_parser",
+    "bytes": 309186,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 211 B stdout"
+  },
+  {
+    "program": "first_programs/shape_report",
+    "bytes": 303544,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 229 B stdout"
+  },
+  {
+    "program": "first_programs/shapes",
+    "bytes": 297031,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 220 B stdout"
+  },
+  {
+    "program": "first_programs/tic_tac_toe",
+    "bytes": 264568,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 204 B stdout"
+  },
+  {
+    "program": "first_programs/todo",
+    "bytes": 320704,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 239 B stdout"
+  },
+  {
+    "program": "first_programs/weekly_timesheet",
+    "bytes": 349913,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "first_programs/word_frequency",
+    "bytes": 383540,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 267 B stdout"
+  },
+  {
+    "program": "programs/allocator/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/allocator/dyn_app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/allowing/fallible",
+    "bytes": 276045,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/frugal",
+    "bytes": 1271,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/growing",
+    "bytes": 198164,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/jumping",
+    "bytes": 3957,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/library",
+    "bytes": 254119,
+    "result": "host",
+    "detail": "close, fstat, openat"
+  },
+  {
+    "program": "programs/allowing/listed",
+    "bytes": 195356,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/logs",
+    "bytes": 2137,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/machine_code",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/allowing/marked",
+    "bytes": 1270,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing/reading",
+    "bytes": 54532,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/allowing",
+    "bytes": 189150,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 6 B stdout"
+  },
+  {
+    "program": "programs/allowing/system",
+    "bytes": 259732,
+    "result": "host",
+    "detail": "close, connect, nanosleep, sendto, socket"
+  },
+  {
+    "program": "programs/asm_identity",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assembly/avx512",
+    "bytes": 227146,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 65 B stdout"
+  },
+  {
+    "program": "programs/assembly/avx512_copies",
+    "bytes": 248942,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 109 B stdout"
+  },
+  {
+    "program": "programs/assembly/avx512_instructions",
+    "bytes": 1511,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/assembly/floats",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assembly/fma",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assembly/instructions",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assembly",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assembly/structs",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/assuming",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/bare",
+    "result": "check",
+    "detail": "error: nothing named `bump` is in scope"
+  },
+  {
+    "program": "programs/blocks",
+    "result": "emit",
+    "detail": "blocks::main::closure-1::async-block::future::impl-Future::poll: coroutines are outside v0"
+  },
+  {
+    "program": "programs/boxes",
+    "result": "check",
+    "detail": "error: nothing named `arena` is in scope"
+  },
+  {
+    "program": "programs/cancel",
+    "result": "emit",
+    "detail": "cancel::take_two::future::impl-Future::poll: coroutines are outside v0"
+  },
+  {
+    "program": "programs/cat",
+    "bytes": 3716,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 1347 B stdout"
+  },
+  {
+    "program": "programs/cat/vectored",
+    "bytes": 51366,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 2580 B stdout"
+  },
+  {
+    "program": "programs/cells",
+    "bytes": 188491,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/chosen",
+    "result": "check",
+    "detail": "error: nothing named `bump` is in scope"
+  },
+  {
+    "program": "programs/counter",
+    "bytes": 181590,
+    "result": "runtime",
+    "detail": "Linux 200, Wasm trap"
+  },
+  {
+    "program": "programs/cp/named",
+    "bytes": 199584,
+    "result": "host",
+    "detail": "close, openat"
+  },
+  {
+    "program": "programs/cp",
+    "bytes": 180397,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 8193 B file bytes"
+  },
+  {
+    "program": "programs/dekker",
+    "bytes": 164304,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/branch",
+    "bytes": 168806,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/cache",
+    "bytes": 169453,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/chain",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/destructors/counted",
+    "bytes": 167125,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/detached",
+    "bytes": 166091,
+    "result": "runtime",
+    "detail": "Linux 100, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/diamond/top",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/destructors/initial",
+    "bytes": 174580,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/late",
+    "result": "check",
+    "detail": "error: `impl-AGAIN-LocalKey-access` has goals that proofs/ doesn't answer"
+  },
+  {
+    "program": "programs/destructors/layers/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/destructors/layouts",
+    "bytes": 169982,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/merging",
+    "bytes": 53220,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/nested",
+    "bytes": 51746,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/destructors/uses/buffer",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/ended",
+    "bytes": 22947,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 1 B stdout"
+  },
+  {
+    "program": "programs/endless",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/families/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/feeding/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/forks",
+    "bytes": 163587,
+    "result": "runtime",
+    "detail": "Linux 3, Wasm trap"
+  },
+  {
+    "program": "programs/head",
+    "bytes": 195319,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 11 B stdout"
+  },
+  {
+    "program": "programs/hello",
+    "bytes": 293675,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 6 B stdout"
+  },
+  {
+    "program": "programs/impl_trait/game",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/impl_trait/plumber",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/importing",
+    "bytes": 1304,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/inputs/echo",
+    "bytes": 174637,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 15 B stdout"
+  },
+  {
+    "program": "programs/inputs/variable",
+    "bytes": 6727,
+    "result": "match",
+    "detail": "Linux 102, Wasm 102 · 0 B stdout"
+  },
+  {
+    "program": "programs/keyed/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/keyed/bank",
+    "bytes": 4857,
+    "result": "match",
+    "detail": "Linux 8, Wasm 8 · 0 B stdout"
+  },
+  {
+    "program": "programs/keyed/counting",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/keyed/in_order",
+    "bytes": 171453,
+    "result": "runtime",
+    "detail": "Linux 12, Wasm trap"
+  },
+  {
+    "program": "programs/keyed/oneshot",
+    "bytes": 163726,
+    "result": "runtime",
+    "detail": "Linux 8, Wasm trap"
+  },
+  {
+    "program": "programs/later/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/lending/reader",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/levels/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/levels/assembly",
+    "result": "check",
+    "detail": "error: a file of MIR can't hold an `asm fn`'s machine code"
+  },
+  {
+    "program": "programs/levels/claim",
+    "bytes": 1217,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/levels/instances",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/levels/linked",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/levels/printing",
+    "bytes": 2064,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 2 B stdout"
+  },
+  {
+    "program": "programs/levels/specs",
+    "bytes": 1400,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/linear/emptied",
+    "bytes": 203061,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/linear",
+    "bytes": 169077,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/linux/exists",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/options",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/others",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/signals",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/sockets",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/tcp",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/linux/unclaimed",
+    "result": "excluded",
+    "detail": "OS-specific or nonterminating fixture"
+  },
+  {
+    "program": "programs/local",
+    "bytes": 163267,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/macros",
+    "bytes": 1633,
+    "result": "match",
+    "detail": "Linux 20, Wasm 20 · 0 B stdout"
+  },
+  {
+    "program": "programs/migrating",
+    "result": "emit",
+    "detail": "migrating::relay::future::impl-Future::poll: coroutines are outside v0"
+  },
+  {
+    "program": "programs/mutex",
+    "bytes": 249354,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/noting",
+    "result": "check",
+    "detail": "error: nothing named `bump` is in scope"
+  },
+  {
+    "program": "programs/operations",
+    "bytes": 1321,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/orders/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/orders/rivals",
+    "bytes": 1480,
+    "result": "match",
+    "detail": "Linux 121, Wasm 121 · 0 B stdout"
+  },
+  {
+    "program": "programs/orders/scalars",
+    "result": "check",
+    "detail": "error: `main` has goals that proofs/ doesn't answer"
+  },
+  {
+    "program": "programs/owner/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/printers",
+    "bytes": 165700,
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
+  },
+  {
+    "program": "programs/quadratic/solve",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/quadratic",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/queue/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/reopen",
+    "bytes": 173179,
+    "result": "host",
+    "detail": "close, openat"
+  },
+  {
+    "program": "programs/replace/durable",
+    "bytes": 179556,
+    "result": "host",
+    "detail": "clock_gettime, close, fsync, ftruncate, openat, renameat2"
+  },
+  {
+    "program": "programs/replace",
+    "bytes": 174017,
+    "result": "host",
+    "detail": "close, openat, renameat2, unlinkat"
+  },
+  {
+    "program": "programs/reports/never",
+    "bytes": 7155,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/reports",
+    "bytes": 6924,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
+  },
+  {
+    "program": "programs/save",
+    "bytes": 172145,
+    "result": "host",
+    "detail": "close, openat"
+  },
+  {
+    "program": "programs/separate/c",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/set/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/shapes/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/showing",
+    "bytes": 205214,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 6 B stdout"
+  },
+  {
+    "program": "programs/steps/gauges",
+    "bytes": 41870,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
+  },
+  {
+    "program": "programs/steps/natives",
+    "bytes": 47207,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/steps/payloads",
+    "bytes": 159836,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
+  },
+  {
+    "program": "programs/steps",
+    "bytes": 40996,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
+  },
+  {
+    "program": "programs/steps/twins",
+    "bytes": 2964,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
+  },
+  {
+    "program": "programs/text",
+    "bytes": 256073,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/tied",
+    "bytes": 163304,
+    "result": "runtime",
+    "detail": "Linux 42, Wasm trap"
+  },
+  {
+    "program": "programs/triples/closure_specs",
+    "bytes": 1552,
+    "result": "match",
+    "detail": "Linux 5, Wasm 5 · 0 B stdout"
+  },
+  {
+    "program": "programs/triples/marks/conditions",
+    "bytes": 1511,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/triples/marks",
+    "bytes": 1743,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
+  },
+  {
+    "program": "programs/triples/reports",
+    "bytes": 204663,
+    "result": "match",
+    "detail": "Linux 8, Wasm 8 · 0 B stdout"
+  },
+  {
+    "program": "programs/triples",
+    "bytes": 1337,
+    "result": "match",
+    "detail": "Linux 7, Wasm 7 · 0 B stdout"
+  },
+  {
+    "program": "programs/vec/app",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  },
+  {
+    "program": "programs/writers",
+    "result": "excluded",
+    "detail": "Additional Bazel targets"
+  }
+]

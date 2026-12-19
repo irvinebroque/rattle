@@ -37,29 +37,40 @@ try {
       ["inflate", "Rattle on Workers. ".repeat(8)],
       ["head", "First line, including the newline.\n"],
       ["cat", "Hello from Rattle!"],
+      ["cp", "Copy these bytes into a new file.\n"],
+      ["frames", "One frame at a time.\n".repeat(240)],
     ]) {
       await page.locator(`.tabs a[href="#${name}"]`).click();
       await page.waitForFunction(
         (value) => document.querySelector("#output").textContent === value,
         result,
       );
+      if (name === "head") assert.match(await page.locator("#measurement").textContent(), /WebSocket · before EOF/);
       await checkWidth();
     }
     await page.locator("#input").fill("A new input 🦀");
     await page.locator("#run").click();
     await ready();
     assert.equal(await page.locator("#output").textContent(), "A new input 🦀");
-    await page.locator(".outline").click();
+    await page.getByRole("link", { name: "Break a proof" }).click();
     await page.locator("#broken").click();
     assert.match(await page.locator("#diagnostic").textContent(), /Writes 0/);
     await page.locator("#correct").click();
     assert.match(await page.locator("#verdict").textContent(), /accepted/);
     await checkWidth();
+    await page.locator("#suite").click();
+    await page.locator("#check-host").click();
+    await page.getByText("7 checks passed", { exact: false }).waitFor();
+    await page.locator("#find").fill("programs/head");
+    await page.locator("#outcome").selectOption("match");
+    await page.locator("#program-list a").first().waitFor();
+    assert.equal(await page.locator("#program-list a").first().textContent(), "programs/head");
+    await checkWidth();
     await page.locator("#results").click();
     await page.locator("#numbers tbody tr").last().waitFor();
-    assert.equal(await page.locator("#numbers tbody tr").count(), 3);
+    assert.equal(await page.locator("#numbers tbody tr").count(), 5);
     await page.locator("#race").click();
-    await page.getByText("All three returned", { exact: false }).waitFor();
+    await page.getByText("All five returned", { exact: false }).waitFor();
     await checkWidth();
     assert.deepEqual(errors, []);
     console.log(`Chromium ${viewport.width}px: all programs, proof replay and live comparison passed`);

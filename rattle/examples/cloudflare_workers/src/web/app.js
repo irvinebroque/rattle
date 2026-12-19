@@ -32,24 +32,40 @@ const examples = {
     command: `node -e 'process.stdout.write(require("node:zlib").deflateSync("Hello from Rattle"))' | curl -sS --data-binary @- $URL`,
   },
   head: {
+    endpoint: "stream/head",
     title: "First line",
     file: "tests/programs/head/src/main.rt",
     start: "fn head",
     sample: "First line, including the newline.\nSecond line stays here.\nSo does the third.",
-    hint: "Returns bytes up to and including the first newline.",
+    hint: "Send a newline and head replies over WebSocket before the browser signals EOF.",
     coverage:
       "If head exits successfully, it prints the first line of its input. If the line has no newline, the program must have reached the end of input.",
     command: `printf 'first\\nsecond\\n' | curl -sS --data-binary @- $URL`,
   },
   cat: {
+    endpoint: "stream/cat",
     title: "Echo",
     file: "tests/programs/cat/src/main.rt",
     start: "fn copy",
     sample: "Hello from Rattle!",
-    hint: "Echoes up to 65,536 input bytes through a 4 KiB buffer.",
+    hint: "JSPI streams bytes through a 4 KiB buffer. The editor accepts 64 KiB; the endpoint accepts 8 MiB.",
     coverage:
       "On success, cat reaches the end of input and writes exactly the bytes it read to stdout. Rattle checks this at the MIR level, before the Wasm translation.",
     command: `printf 'Hello from Rattle!' | curl -sS --data-binary @- $URL`,
+  },
+  cp: {
+    title: "Copy file", file: "tests/programs/cp/src/main.rt", start: "fn copy_all",
+    sample: "Copy these bytes into a new file.\n",
+    hint: "The Worker creates private files named in and out. Rattle copies one to the other, then the Worker removes both.",
+    coverage: "The upstream program checks file identity before truncation and handles partial writes. The host maps two logical files to node:fs. The proofs don’t cover that mapping.",
+    command: `printf 'Copy me' | curl -sS --data-binary @- $URL`,
+  },
+  frames: {
+    title: "Stream zlib", file: "examples/cloudflare_workers/programs/frames.rt", start: "fn bounded",
+    endpoint: "stream/inflate", sample: "One frame at a time.\n".repeat(240),
+    hint: "The browser compresses separate chunks. Each frame starts with a two-byte length. Rattle checks its checksum before writing output.",
+    coverage: "Rattle checks each accepted frame against the zlib specification, up to 64 KiB of output per frame. A loop invariant bounds the total across 16 frames. This is a framed protocol, not a single streaming DEFLATE member.",
+    command: `node -e 'const data=require("node:zlib").deflateSync("hello");process.stdout.write(Buffer.concat([Buffer.from([0,data.length]),data]))' | curl -sS --data-binary @- $URL`,
   },
 };
 let catalog;
@@ -103,7 +119,33 @@ async function post(name, body, signal) {
     bytes,
     ms: Math.round(performance.now() - start),
     writes: response.headers.get("X-Rattle-Writes"),
+    io: response.headers.get("X-Rattle-IO"),
   };
+}
+
+function firstLine(body, signal) {
+  const start = performance.now();
+  const eof = !body.includes(10);
+  const endpoint = new URL("/api/stream/head", location.href);
+  endpoint.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(endpoint);
+    socket.binaryType = "arraybuffer";
+    const cancel = () => socket.close();
+    signal.addEventListener("abort", cancel, { once: true });
+    socket.onopen = () => {
+      if (body.length) socket.send(body);
+      if (eof) socket.send("");
+    };
+    socket.onmessage = ({ data }) => resolve({
+      bytes: new Uint8Array(data), ms: Math.round(performance.now() - start),
+      io: eof ? "WebSocket · EOF" : "WebSocket · before EOF",
+    });
+    socket.onclose = ({ reason }) => {
+      signal.removeEventListener("abort", cancel);
+      reject(new Error(reason || "No WebSocket reply. Retry or use the HTTP example below."));
+    };
+  });
 }
 
 async function run() {
@@ -127,7 +169,18 @@ async function run() {
       body = new Uint8Array(await new Response(stream).arrayBuffer());
       if (body.length > 256) throw new Error("Compressed input exceeds 256 bytes. Shorten the text.");
     }
-    const { bytes, ms, writes } = await post(name, body, signal);
+    if (name === "frames") {
+      const parts = [];
+      for (let offset = 0; offset < Math.max(1, body.length); offset += 4096) {
+        const member = new Blob([body.slice(offset, offset + 4096)]).stream().pipeThrough(new CompressionStream("deflate"));
+        const compressed = new Uint8Array(await new Response(member).arrayBuffer());
+        if (compressed.length > 4096) throw new Error("This chunk exceeds 4 KiB after compression. Try shorter text.");
+        parts.push(Uint8Array.of(compressed.length >> 8, compressed.length & 255), compressed);
+      }
+      body = new Uint8Array(await new Blob(parts).arrayBuffer());
+    }
+    const { bytes, ms, writes, io } = name === "head"
+      ? await firstLine(body, signal) : await post(examples[name].endpoint ?? name, body, signal);
     if (signal.aborted) return;
     if (name === "scene") {
       const context = byId("frame").getContext("2d");
@@ -145,9 +198,9 @@ async function run() {
     }
     byId("network").classList.add("live");
     byId("network").textContent = "Worker online";
-    byId("state").textContent = `✓ 200 OK · ${ms} ms`;
+    byId("state").textContent = `✓ ${name === "head" ? "101 WS" : "200 OK"} · ${ms} ms`;
     byId("measurement").textContent =
-      `${formatBytes(bytes.length)} · ${writes} write${writes === "1" ? "" : "s"}`;
+      `${formatBytes(bytes.length)} · ${io ?? `${writes} write${writes === "1" ? "" : "s"}`}`;
   } catch (error) {
     if (signal.aborted) return;
     byId("state").className = "error";
@@ -162,11 +215,12 @@ async function run() {
 function route() {
   pending?.abort();
   const hash = location.hash.slice(1);
-  const section = ["proof", "benchmarks"].includes(hash) ? hash : "playground";
+  const section = ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
   for (const [id, tab] of [
     ["playground", "play"],
     ["proof", "proofs"],
     ["benchmarks", "results"],
+    ["compatibility", "suite"],
   ]) {
     byId(id).hidden = id !== section;
     byId(tab).classList.toggle("active", id === section);
@@ -195,7 +249,7 @@ function route() {
   byId("coverage").textContent = program.coverage;
   byId("output-title").textContent = image ? "Render" : program.title;
   byId("dimensions").textContent = image ? "160 × 100 · RGB" : "";
-  byId("command").textContent = program.command.replace("$URL", `${location.origin}/api/${selected}`);
+  byId("command").textContent = program.command.replace("$URL", `${location.origin}/api/${program.endpoint ?? selected}`);
   renderCode(catalog.source[selected], program.start);
   run();
 }
@@ -231,7 +285,49 @@ function matrix() {
   }
 }
 
-const engines = { rattle: "Rattle → Wasm", rust: "Rust → Wasm", js: "JavaScript" };
+async function compatibility() {
+  const rows = await (await fetch("/api/compatibility")).json();
+  const labels = { match: "Match", different: "Mismatch", runtime: "Exit / trap", host: "Missing host calls", emit: "Wasm build", check: "MIR check", excluded: "Excluded" };
+  const passed = rows.filter((row) => row.result === "match").length;
+  const built = rows.filter((row) => row.bytes).length;
+  byId("totals").textContent = `${passed} matches · ${built} Wasm builds · ${rows.length} programs`;
+  const filter = byId("outcome");
+  const query = byId("find");
+  filter.add(new Option("All results", ""));
+  for (const [key, label] of Object.entries(labels)) {
+    const count = rows.filter((row) => row.result === key).length;
+    if (!count) continue;
+    filter.add(new Option(`${label} (${count})`, key));
+    const segment = document.createElement("span");
+    segment.className = key;
+    segment.title = `${count} · ${label}`;
+    segment.style.flexGrow = count;
+    byId("distribution").append(segment);
+  }
+  function render() {
+    const body = byId("program-list");
+    body.replaceChildren();
+    for (const { program, result, bytes, detail } of rows) {
+      if (filter.value && filter.value !== result) continue;
+      if (!program.includes(query.value.toLowerCase().trim())) continue;
+      const row = body.insertRow();
+      const link = document.createElement("a");
+      link.textContent = program;
+      link.href = `https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/${program}`;
+      row.insertCell().append(link);
+      const badge = row.insertCell();
+      badge.textContent = labels[result];
+      badge.className = result;
+      row.insertCell().textContent = bytes ? formatBytes(bytes) : "—";
+      row.insertCell().textContent = detail;
+    }
+    byId("shown").textContent = `${body.rows.length} of ${rows.length}`;
+  }
+  filter.onchange = query.oninput = render;
+  render();
+}
+
+const engines = { rattle: "Rattle → Wasm", rust: "Rust → Wasm", js: "JavaScript", emscripten: "Rust + Emscripten", "rattle-emscripten": "Rattle + libc" };
 function results() {
   const { rows, date, count, region } = catalog.benchmarks;
   const panel = byId("numbers");
@@ -270,7 +366,7 @@ function results() {
     }
   }
   const note = document.createElement("p");
-  note.textContent = `${date} · ${region} · ${count} requests per implementation. Worker CPU times use whole milliseconds, so 0 ms doesn’t mean zero work. Linear memory measures Wasm capacity after execution, not peak RAM. Code size counts the raw Wasm file or JS function, excluding the HTTP wrapper. Rattle includes its I/O runtime; Rust exposes a direct function.`;
+  note.textContent = `${date} UTC · ${region} · ${count} requests per implementation. CPU uses whole milliseconds; 0 ms doesn’t mean zero work. Memory counts Wasm capacity, not peak RAM. Size counts modules or JS source without the HTTP wrapper. Rust → Wasm exposes a direct function. Rattle + libc uses a second module for Emscripten I/O.`;
   panel.append(table, note);
 }
 
@@ -284,7 +380,7 @@ async function race() {
     if (!responses.every((result) => hex(result.bytes) === hex(responses[0].bytes)))
       throw new Error("Checksum mismatch.");
     output.textContent =
-      "✓ All three returned 0x" +
+      "✓ All five returned 0x" +
       hex(responses[0].bytes) +
       "\n" +
       responses
@@ -313,6 +409,21 @@ try {
   byId("correct").onclick = () => mutation(false);
   byId("broken").onclick = () => mutation(true);
   byId("race").onclick = race;
+  byId("check-host").onclick = async () => {
+    const state = byId("host-state");
+    byId("check-host").disabled = true;
+    state.textContent = "Checking the live Worker…";
+    try {
+      const response = await fetch("/api/conformance", { method: "POST", signal: AbortSignal.timeout(10000) });
+      const { checks, ok } = await response.json();
+      state.textContent = ok ? `✓ ${Object.keys(checks).length} checks passed · streams, errors and file identity`
+        : `Failed: ${Object.keys(checks).filter((name) => !checks[name]).join(", ")}`;
+    } catch {
+      state.textContent = "The Worker didn’t return a report. Retry the checks.";
+    } finally {
+      byId("check-host").disabled = false;
+    }
+  };
   byId("copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(byId("output").textContent);
@@ -329,6 +440,7 @@ try {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !byId("playground").hidden) run();
   });
   matrix();
+  void compatibility().catch(() => { byId("totals").textContent = "Could not load the suite. Reload to retry."; });
   mutation(false);
   results();
   route();

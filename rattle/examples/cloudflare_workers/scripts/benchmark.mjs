@@ -26,7 +26,7 @@ for (const delay of [0, 1000, 3000, 6000, 10000]) {
   if (delay === 10000) throw new Error("The live checksum module still differs. Deploy this build first.");
   console.log("Waiting for the current Wasm build to reach this location…");
 }
-const engines = ["rattle", "rust", "js"];
+const engines = ["rattle", "rust", "js", "emscripten", "rattle-emscripten"];
 const count = 40;
 const warmup = 3;
 const start = Date.now() - 2000;
@@ -110,14 +110,17 @@ for (const name of engines) {
     const sorted = data.map((row) => row[key]).sort((left, right) => left - right);
     return Number(sorted[Math.ceil(count * fraction) - 1].toFixed(1));
   };
-  const file = { rattle: "build/adler32.wasm", rust: "build/rust.wasm", js: "src/baseline.js" }[name];
+  const files = {
+    rattle: ["build/adler32.wasm"], rust: ["build/rust.wasm"], js: ["src/baseline.js"],
+    emscripten: ["build/stdio.wasm"], "rattle-emscripten": ["build/adler32.wasm", "build/stdio.wasm"],
+  }[name];
   rows[name] = {
     cpu50: percentile("cpu", 0.5),
     cpu95: percentile("cpu", 0.95),
     p50: percentile("ms", 0.5),
     p95: percentile("ms", 0.95),
     memory: Math.max(...data.map((sample) => sample.memory)) || null,
-    size: statSync(file).size,
+    size: files.reduce((total, file) => total + statSync(file).size, 0),
   };
 }
 const report = {

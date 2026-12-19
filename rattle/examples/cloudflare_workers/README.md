@@ -2,7 +2,7 @@
 
 [Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Break a proof](https://rattle-wasm-echo.roundtrip.workers.dev/#proof) · [Compare runtimes](https://rattle-wasm-echo.roundtrip.workers.dev/#benchmarks) · [Build checks](../../../.github/workflows/wasm.yml)
 
-Run five precompiled Rattle programs on one Worker. No compiler runs on the server. The playground sends input bytes, never source code. Each request gets its own Wasm instance, memory and I/O buffers.
+Run seven precompiled Rattle programs on one Worker. The playground sends input bytes, never source code. Each request gets fresh Wasm memory and I/O state. The same unmodified `cat`, `head` and `cp` sources, contracts and proofs run through the native and Wasm builds.
 
 ```sh
 curl -sS --data-binary Wikipedia https://rattle-wasm-echo.roundtrip.workers.dev/api/adler32 | od -An -tx1
@@ -19,7 +19,7 @@ rattle build --target wasm32 --out-dir dist rattle/tests/programs/head
 rattle build --target wasm32 --out-dir dist rattle/examples/cloudflare_workers/programs/scene.rt
 ```
 
-Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` before the inputs for a Linux x86-64 executable from a separate native verdict. If a step fails, the driver exits before publishing any new outputs. Always check its exit status.
+Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.
 
 The driver supports single binary crates with the bundled standard library, not arbitrary Bazel graphs. `wasm32` names the output format: the backend uses 32-bit Wasm linear memory while preserving the compiler’s Linux x86-64 MIR layout and 64-bit syscall arguments. This is **not WASI**. The [TypeScript host](src/runtime.ts) provides `sys.read`, `sys.write`, `sys.report` and the Rattle runtime hooks. For example, inside a Worker:
 
@@ -37,7 +37,7 @@ Use Bash, curl, shasum, zstd, tar and Docker with Linux amd64 and AVX2 support. 
 
 ## Programs and HTTP contract
 
-POST raw bytes. All successful responses contain raw bytes, not JSON. `POST /` remains an alias for `/api/cat`. `GET /` serves the UI. `GET /api/build` returns source, hashes, proof diagnostics and the benchmark record.
+POST raw bytes to a program to receive raw bytes. `POST /` remains an alias for `/api/cat`. `GET /` serves the UI. `GET /api/build` returns source, hashes, proof diagnostics and the benchmark record.
 
 | Route | Input → output | What Rattle checks at MIR | Native comparisons |
 |---|---|---|---:|
@@ -46,10 +46,67 @@ POST raw bytes. All successful responses contain raw bytes, not JSON. `POST /` r
 | [`/api/adler32`](../zlib/format/src/adler32.rt) | ≤64 KiB → four big-endian bytes | The checksum matches the AnTT definition | 12 |
 | [`/api/inflate`](../zlib/format/src/zlib.rt) | ≤256 bytes of zlib → ≤64 KiB | The reference decoder matches its mathematical twin | 36 |
 | [`/api/scene`](programs/scene.rt) | Zero or one byte for the light → 160 × 100 RGB | Rust-dialect safety checks, not image correctness | 4 |
+| [`/api/cp`](../../tests/programs/cp/src/main.rt) | ≤64 KiB → contents of the copy | File identity, truncation and copy history | 4 |
+| [`/api/stream/inflate`](programs/frames.rt) | ≤16 framed zlib members → ≤1 MiB | Accepted member contents, per-frame limit and aggregate loop invariant | 8 |
 
-The [adapter preparation step](scripts/prepare.mjs) reuses the zlib example’s code, specs, invariants and proofs with crate names adjusted. Its functional contracts cover the checksum and decoder, not the new stdin/stdout adapters. The [renderer](programs/scene.rt) traces primary, shadow and reflection rays on one thread. It does not port the [upstream multi-threaded renderer](../ray_tracer/README.md) or its rendering-equation proof.
+The [adapter preparation step](scripts/prepare.mjs) reuses the zlib example’s code, specs, invariants and proofs with crate names adjusted. The original checksum and whole-file examples have no functional proof of their stdin/stdout adapters. The [renderer](programs/scene.rt) traces primary, shadow and reflection rays on one thread. It does not port the [upstream multi-threaded renderer](../ray_tracer/README.md) or its rendering-equation proof.
 
-The Worker returns `413` for input or output over the limit, `422` for an invalid zlib stream, and `405` for GET on a program route. The host buffers bounded input before it starts Wasm. The output cap limits the response, not intermediate decoder allocations. The host does not provide threads, files or sockets. Treat this as a research preview. Do not compile untrusted source or rely on this demo to process sensitive data.
+The buffered routes return `413` for input or output over the limit, `422` for an invalid zlib stream, and `405` for GET. The output cap on `/api/inflate` limits the response, not intermediate allocations. Treat this as a research preview. Do not compile untrusted source or rely on this demo to process sensitive data.
+
+## Stream a program
+
+```sh
+origin=https://rattle-wasm-echo.roundtrip.workers.dev
+printf 'one\ntwo\n' | curl -sS --data-binary @- "$origin/api/stream/head"
+curl -sS -X POST "$origin/api/conformance"
+curl -sS "$origin/api/proxy"
+```
+
+[`stream()`](src/streams.ts) wraps `sys.read` and `sys.write` with `WebAssembly.Suspending` and calls `_start` through `WebAssembly.promising`. A read waits for data instead of reporting a temporary empty queue as EOF. A write copies bytes out of Wasm memory and waits for downstream demand before returning the count. Cancellation releases the input reader. No Wasm instance handles two requests.
+
+- `/api/stream/head` reads up to 64 KiB and can finish after the first newline without waiting for EOF. The program may read ahead within a buffer.
+- `/api/stream/cat` echoes up to 8 MiB on the public route. `npm run stress` tests 1 GiB **locally**, checking every output byte and producer lead. It does not upload a gigabyte to Workers.
+- `/api/cp` gives the guest only `in` and `out` via [node:fs](src/files.ts). They have distinct, stable identities inside a private two-file namespace. The alias test maps both names to one file. The host only fills the Linux `stat` fields this program needs and removes both files after execution.
+
+### Get the first line before EOF
+
+Local `workerd` returned the line while the HTTP upload stayed open. The public HTTP/1.1 and HTTP/2 paths we tested waited for the final byte. To reproduce the HTTP test against another deployment, set `RATTLE_REQUIRE_HTTP_DUPLEX=1` along with `RATTLE_WORKER_URL`.
+
+The [playground](https://rattle-wasm-echo.roundtrip.workers.dev/#head) upgrades the same route to WebSocket for full duplex. The [socket adapter](src/duplex.ts) feeds the same unmodified `head.wasm` via JSPI. Send text or binary chunks, up to 64 KiB in 128 messages within 10 seconds. Send an empty message to signal EOF **only** if the line lacks a newline. The Worker replies with one binary message and closes the socket.
+
+```js
+const socket = new WebSocket("wss://rattle-wasm-echo.roundtrip.workers.dev/api/stream/head");
+socket.binaryType = "arraybuffer";
+socket.onopen = () => { socket.send("one"); socket.send("\ntwo"); };
+socket.onmessage = ({ data }) => console.log(new TextDecoder().decode(data));
+```
+
+### Framed zlib
+
+Each frame has a two-byte unsigned big-endian length followed by that many bytes of a complete RFC 1950 zlib member. No terminator. This protocol streams independent members, **not one continuous DEFLATE stream**. It lets [the original decoder](../zlib/format/src/zlib.rt) check a member’s Adler-32 before exposing its bytes. A client must discard the response on a stream error: after the first write, HTTP cannot replace `200` with a new status.
+
+```sh
+node -e 'for (const text of ["first\n", "second\n"]) {
+  const data = require("node:zlib").deflateSync(text);
+  const header = Buffer.alloc(2);
+  header.writeUInt16BE(data.length);
+  process.stdout.write(Buffer.concat([header, data]));
+}' | curl -sS --no-buffer --data-binary @- "$origin/api/stream/inflate"
+```
+
+The [Rattle adapter](programs/frames.rt) accepts 1–16 members of up to 4,096 compressed bytes each. Its `bounded` contract ties every successful result to `Zlib.decode` and limits it to 65,536 bytes. [Loop invariants](programs/Frames.antt) bound the input offset and total decoded bytes by the number of completed frames times 65,536. The module caps linear memory at 16 MiB; decoding can exhaust that budget before the length check. Before any output, invalid or oversized decoded members return `422`; compressed-size and heap limits return `413`. The proof does not cover HTTP, complete I/O histories for this adapter, heap availability or CPU time.
+
+`GET /api/proxy` reads a fixed two-frame demo file. A [SQLite-backed Durable Object](src/volume.ts) runs `cp` on first access and saves both files atomically. It never persists a caller’s upload. Set `RATTLE_FRAME_ORIGIN` **at build time** to select a trusted HTTPS URL or a `tcp://host:port` producer instead. The [origin adapter](src/origin.ts) refuses HTTP redirects and never takes a destination from a request. TCP here supplies stdin through `node:net`; the guest does not implement arbitrary Linux socket calls.
+
+## Upstream compatibility
+
+Run `npm run matrix` to replace [the snapshot](build/compatibility.json), then `npm run build` to publish it in a local preview. [The dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) filters by path and outcome. CI reruns the sweep on each push to `main` and attaches the JSON as `upstream-compatibility`. A deployment serves the snapshot it bundled, not live CI state.
+
+[The runner](scripts/matrix.mjs) discovers `src/main.rt` and `src/main.rs` under `tests/first_programs` and `tests/programs`, including nested programs. It does not enumerate every Bazel variant. It records exclusions, checker/export failures, unsupported lowerings, missing imports, traps, differences and matches separately. A match compares the exit status and output for one fixture in Linux and Node; it does not mean the program runs on Workers. A deliberate panic also counts as a runtime stop, never a match. Use native x86-64 Linux for comparable signal behavior.
+
+The buffered host handles `readv` and `writev` using the guest’s 64-bit Linux buffer layout. CI checks the [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) fixture, including its empty buffers, and supplies the upstream arguments and environment for `inputs/echo` and `inputs/variable`.
+
+`POST /api/conformance` runs seven independent host checks in the Worker. [Native comparisons](scripts/conformance.mjs) cover an open pipe, hard-linked files, missing input, truncation and eight frame sequences. [Stream tests](test/streams.test.mjs) cover short writes, interruption, cancellation, pending reads, memory limits and the exact import list of every published Rattle module.
 
 ## Reproduce the proof and build
 
@@ -63,10 +120,12 @@ npm run browser
 npm run dev -- --host 127.0.0.1 --port 8787 --strictPort
 ```
 
-For a complete rebuild install Rust 1.99.1 with the `wasm32-unknown-unknown` target for the comparison module, plus the Rattle build prerequisites above. Then run:
+For a complete rebuild install Rust 1.99.1 with `wasm32-unknown-unknown` and `wasm32-unknown-emscripten`, Emscripten 7.0.5 on `PATH`, and the Rattle build prerequisites above. Then run:
 
 ```sh
 RUSTUP_TOOLCHAIN=1.99.1 npm run wasm
+RUSTUP_TOOLCHAIN=1.99.1 npm run emscripten
+npm run abi
 git diff --exit-code -- build
 npm test
 ```
@@ -76,6 +135,14 @@ npm test
 3. [The differential suite](scripts/compare.mjs) checks 77 native Linux and Wasm executions, including invalid zlib data, buffer boundaries and pixel equality. [The manifest](build/evidence.json) records the SHA-256 of each MIR and module. CI compares a fresh build against the committed files.
 
 You still trust the [unofficial compiler and cached library proofs](https://github.com/mikamika06/rattleup/releases/tag/rattle-3237c1496), [unverified backend](https://github.com/mikamika06/rattle-wasm/tree/fda055a59168e31fc217a5ccb04dc79df0d388e4), Wasm engine and host. The driver checks both downloads by SHA-256 and runs the compiler offline. Checksums identify artifacts. Neither matching hashes nor differential tests prove backend correctness.
+
+### Why keep the emitter experimental?
+
+The [rounding counterexample](programs/fused.rt) computes `(1 + 2⁻²⁷) × (1 − 2⁻²⁷) − 1`. A fused operation gives `−2⁻⁵⁴`. The [pinned emitter](https://github.com/mikamika06/rattle-wasm/blob/fda055a59168e31fc217a5ccb04dc79df0d388e4/src/rvalue.rs#L76) emitted separate multiply and add instructions, rounding the product to `1` and the result to `0`. The native executable exited `0`; Wasm exited `1` despite zero reported unsupported statements. Our driver now refuses `MulAdd` in the lowering census. CI tests that refusal. Keep this backend for experiments; do not treat it as a verified compiler target.
+
+### Emscripten comparison
+
+`npm run abi` checks the same 64 KiB input and four-byte output using the direct host, Rattle through Emscripten libc, and Rust on `wasm32-unknown-emscripten`. It reports raw module sizes, memory and mean Node process CPU over 200 calls after warm-up, including instantiation and result checks. [The bridge](src/runtime.ts) copies between separate Rattle and [Rust/libc](programs/stdio.rs) memories, routing `read` and `write` through Emscripten’s WASI imports. This tests an ABI adapter, not a new Rattle code generator. The direct path avoids a second memory and extra copies. Neither route adds a MIR-to-Wasm proof.
 
 ## Deploy, observe and benchmark
 
@@ -98,7 +165,7 @@ npm run browser
 npm run bench
 ```
 
-[The benchmark](scripts/benchmark.mjs) rotates `/api/adler32/{rattle,rust,js}` over identical 64 KiB bodies. It checks each checksum, discards three warm-ups per implementation and matches 40 measurements per implementation to stored invocation logs by Ray ID. It requires access to this deployment’s logs. Live tails can sample events. Rebuild the Worker to publish a new [report](benchmarks.json).
+[The benchmark](scripts/benchmark.mjs) rotates `/api/adler32/{rattle,rust,js,emscripten,rattle-emscripten}` over identical 64 KiB bodies. It checks each checksum, discards three warm-ups per implementation and matches 40 measurements per implementation to stored invocation logs by Ray ID. It requires access to this deployment’s logs. Live tails can sample events. Rebuild the Worker to publish a new [report](benchmarks.json).
 
 The first run exposed an expensive allocation. The original Adler-32 adapter grew a `Vec` as it read input. The [current adapter](programs/adler32.rt) reads directly into a 64 KiB array. [Two invariants](programs/Adapter.antt) bound its read and write offsets. This cut the Wasm module from 181,334 to 11,699 bytes and linear memory from 8 MiB to 1.125 MiB on a 64 KiB request, without changing the checksum function or its proof.
 

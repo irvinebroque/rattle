@@ -1,0 +1,7 @@
+#![dialect(Rust)]
+
+fn main() -> u8 {
+    let delta = 1.0f64 / 134217728.0;
+    let value = (1.0 + delta).mul_add(1.0 - delta, -1.0);
+    if value == 0.0 { 1 } else { 0 }
+}

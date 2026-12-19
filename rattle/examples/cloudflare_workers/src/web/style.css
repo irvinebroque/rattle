@@ -583,6 +583,68 @@ th:first-child {
 #race-output:empty {
   display: none;
 }
+.report {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(14px, 3vw, 32px);
+}
+#totals {
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+.host-check {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+#distribution {
+  display: flex;
+  height: 12px;
+  gap: 2px;
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 18px 0 14px;
+}
+.report .match { color: var(--green); }
+.report .runtime, .report .different { color: #ad3c1b; }
+.report .host { color: #84621f; }
+.report .check, .report .emit { color: #6754ae; }
+.report .excluded { color: var(--sub); }
+#distribution span { background: currentColor; }
+#distribution .excluded { background: var(--line); }
+.report p, #shown { color: var(--sub); font-size: 14px; }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 26px 0 6px;
+}
+.filters input, .filters select {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: var(--paper);
+  max-width: 100%;
+}
+.filters input { flex: 1 1 220px; }
+.scroll { overflow: auto; max-height: 65vh; }
+.report th { position: sticky; top: 0; background: white; }
+.report td, .report th { text-align: left; padding: 13px 9px; }
+.report td { font-size: 13px; }
+.report td:last-child { white-space: normal; min-width: 230px; color: var(--sub); }
+.report a:hover { text-decoration: underline; }
+.report tr:hover { background: var(--paper); }
 @media (max-width: 950px) {
   .workbench {
     grid-template-columns: 45% 55%;
@@ -625,7 +687,9 @@ th:first-child {
   nav {
     order: 3;
     width: 100%;
-    gap: 24px;
+    gap: 9px;
+    justify-content: space-between;
+    overflow: auto;
   }
   nav a {
     line-height: 50px;

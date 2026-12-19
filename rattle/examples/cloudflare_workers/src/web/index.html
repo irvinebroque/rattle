@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Rattle · WebAssembly on Cloudflare Workers</title>
+    <link rel="icon" href="/rattle.svg" />
     <link rel="stylesheet" href="/lab.css" />
     <script type="module" src="/lab.js"></script>
   </head>
@@ -18,7 +19,7 @@
         >
         <nav>
           <a id="play" href="#scene">Playground</a><a id="proofs" href="#proof">Proofs</a
-          ><a id="results" href="#benchmarks">Benchmarks</a>
+          ><a id="suite" href="#compatibility">Compatibility</a><a id="results" href="#benchmarks">Benchmarks</a>
         </nav>
         <a class="github" href="https://github.com/irvinebroque/rattle" target="_blank" rel="noopener"
           >GitHub ↗</a
@@ -58,6 +59,8 @@
           <a href="#cat"
             ><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-1h7" /></svg>Echo</a
           >
+          <a href="#cp"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h12v2"/></svg>Copy file</a>
+          <a href="#frames"><svg viewBox="0 0 24 24"><path d="M2 7h17l-4-4m7 14H5l4 4M2 12h20"/></svg>Stream zlib</a>
         </div>
         <div class="workbench">
           <section class="source">
@@ -156,26 +159,52 @@
         </div>
         <h2>Compatibility &amp; build hashes</h2>
         <p>
-          Five single-crate programs. Expand a row to inspect SHA-256 digests. The test suite compares
+          Seven single-crate programs. Expand a row to inspect SHA-256 digests. The test suite compares
           native Linux and Wasm output bytes and exit codes.
         </p>
         <div id="matrix"></div>
         <p>
-          This target supports bounded stdin and stdout. No threads, files, sockets or arbitrary source
-          uploads. The renderer uses one thread; it does not run Anthropic’s multi-threaded renderer.
+          JSPI connects stdin and stdout to Web Streams. The copy example only opens two private files.
+          The renderer uses one thread. The Worker never compiles uploaded source.
         </p>
+      </section>
+      <section id="compatibility" hidden>
+        <div class="intro">
+          <div><h1>Upstream compatibility<span>.</span></h1>
+            <p>Unmodified programs from Anthropic’s two example suites. Compare native Linux with Wasm in Node.</p>
+          </div>
+          <a class="outline" href="/api/compatibility">View JSON ↗</a>
+        </div>
+        <div class="report">
+          <div class="host-check">
+            <button type="button" class="primary" id="check-host">Run host checks →</button>
+            <span id="host-state" role="status">Check streams and file identity on this Worker.</span>
+          </div>
+          <div id="totals"></div>
+          <div id="distribution" aria-hidden="true"></div>
+          <p>A match means the exit status and output agreed for the fixture. It doesn’t prove the backend correct or test that program on Workers.</p>
+          <div class="filters">
+            <input id="find" type="search" placeholder="Find a program…" aria-label="Find a program" />
+            <select id="outcome" aria-label="Filter by result"></select>
+            <span id="shown" role="status"></span>
+          </div>
+          <div class="scroll"><table>
+            <thead><tr><th>Program</th><th>Result</th><th>Wasm</th><th>Details</th></tr></thead>
+            <tbody id="program-list"></tbody>
+          </table></div>
+        </div>
       </section>
       <section id="benchmarks" hidden>
         <div class="intro">
           <div>
-            <h1>One checksum, three runtimes<span>.</span></h1>
+            <h1>One checksum, five paths<span>.</span></h1>
             <p>Same 64 KiB payload. Same Worker. Compare the cost of one Adler-32 checksum per request.</p>
           </div>
         </div>
         <div id="numbers"></div>
         <h2>Check the result yourself</h2>
         <p>
-          Send the same bytes to all three implementations. These times include your network round trip.
+          Send the same bytes through all five paths. The two Emscripten builds use libc reads and writes. These times include your network round trip.
           They do not measure CPU time.
         </p>
         <button id="race" class="primary">Run comparison →</button>

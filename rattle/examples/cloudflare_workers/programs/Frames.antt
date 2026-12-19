@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Frames {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌, ◌*◌
+from Rattle.frames.crate.given {𝓁} use fill-given, main-given
+from native.List use length
+
+abbrev pub fill : fill-given
+fill = record { loop-used = λ now. now.used ≤ length now.buffer.old }
+
+abbrev pub main : main-given
+main = record { loop-header = λ now. (now.count ≤ 16) × (now.total ≤ 65536 * now.count) }

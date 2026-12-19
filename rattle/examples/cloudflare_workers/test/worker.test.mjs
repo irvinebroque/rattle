@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 
 async function previewUrl() {
   const { preview } = await import("vite");
@@ -12,6 +14,69 @@ async function previewUrl() {
 }
 
 const url = process.env.RATTLE_WORKER_URL || (await previewUrl());
+
+test("the dashboard covers every upstream entry point and serves the current snapshot", async () => {
+  const rows = await (await send({}, "/api/compatibility")).json();
+  const expected = ["first_programs", "programs"].flatMap((suite) =>
+    readdirSync(`../../tests/${suite}`, { recursive: true })
+      .filter((file) => /\/src\/main\.(rt|rs)$/.test(file))
+      .map((file) => `${suite}/${file.split("/src/")[0]}`),
+  );
+  assert.deepEqual(rows.map((row) => row.program).sort(), expected.sort());
+  assert.deepEqual(rows, JSON.parse(readFileSync("build/compatibility.json", "utf8")));
+  for (const name of ["head", "cat", "cat/vectored", "cp", "inputs/echo", "inputs/variable"]) {
+    assert.equal(rows.find((row) => row.program === `programs/${name}`).result, "match", name);
+  }
+});
+
+test("the Worker satisfies all seven I/O checks", async () => {
+  const response = await send({ method: "POST" }, "/api/conformance");
+  const report = await response.json();
+  assert.equal(report.ok, true, JSON.stringify(report));
+  assert.equal(Object.keys(report.checks).length, 7);
+});
+
+test("head returns binary bytes on an open socket before EOF, and honors explicit EOF and limits", { timeout: 15000 }, async () => {
+  async function line(chunks) {
+    const endpoint = new URL("/api/stream/head", url);
+    endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(endpoint);
+    socket.binaryType = "arraybuffer";
+    return new Promise((resolve, reject) => {
+      const replies = [];
+      socket.onopen = () => { for (const chunk of chunks) socket.send(chunk); };
+      socket.onmessage = (event) => replies.push(Buffer.from(event.data));
+      socket.onerror = () => reject(new Error("Could not open the head socket."));
+      socket.onclose = (event) => resolve([event.code, ...replies]);
+    });
+  }
+  assert.deepEqual(await line(["first", Buffer.from("\0\nsecond")]), [1000, Buffer.from("first\0\n")]);
+  assert.deepEqual(await line(["no newline", ""]), [1000, Buffer.from("no newline")]);
+  assert.deepEqual(await line([Buffer.alloc(65537)]), [4009]);
+});
+
+test("head replies over HTTP before the client finishes uploading", {
+  skip: process.env.RATTLE_WORKER_URL && !process.env.RATTLE_REQUIRE_HTTP_DUPLEX
+    ? "The public HTTP path buffered uploads. Set RATTLE_REQUIRE_HTTP_DUPLEX=1 to probe it; use WebSocket for duplex I/O." : false,
+}, async () => {
+  const endpoint = new URL("/api/stream/head", url);
+  const request = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
+  const result = await new Promise((resolve, reject) => {
+    const upload = request(endpoint, { method: "POST", signal: AbortSignal.timeout(5000) }, (response) => {
+      let text = "";
+      response.setEncoding("utf8");
+      response.on("data", (part) => { text += part; });
+      response.on("error", reject);
+      response.on("end", () => {
+        resolve([response.statusCode, text, upload.writableEnded]);
+        upload.destroy();
+      });
+    });
+    upload.on("error", reject);
+    upload.write("before EOF\n");
+  });
+  assert.deepEqual(result, [200, "before EOF\n", false]);
+});
 
 function send(options, path = "/") {
   return fetch(new URL(path, url), { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
@@ -76,7 +141,7 @@ test("serves the lab, but requires POST for each program", async () => {
 
 test("reports the exact build artifacts and the failed obligation", async () => {
   const { programs, diagnostics } = await (await send({}, "/api/build")).json();
-  assert.deepEqual(Object.keys(programs), ["cat", "head", "adler32", "inflate", "scene"]);
+  assert.deepEqual(Object.keys(programs), ["cat", "head", "adler32", "inflate", "scene", "cp", "frames"]);
   for (const [name, entry] of Object.entries(programs)) {
     const bytes = readFileSync(`build/${name}.wasm`);
     assert.equal(bytes.length, entry.bytes);
@@ -106,10 +171,54 @@ test("all checksum implementations return independent known answers", async () =
     ["Wikipedia", "11e60398"],
     [Buffer.alloc(65536, 48), "168f02d1"],
   ]) {
-    for (const engine of ["rattle", "rust", "js"]) {
+    for (const engine of ["rattle", "rust", "js", "emscripten", "rattle-emscripten"]) {
       assert.equal((await call(`adler32/${engine}`, body)).toString("hex"), answer);
     }
   }
+});
+
+test("streaming cat and head handle payloads larger than the buffered API", async () => {
+  const bytes = Buffer.alloc(256 * 1024, 97);
+  bytes[2] = 10;
+  assert.deepEqual(await call("stream/head", bytes), bytes.subarray(0, 3));
+  assert.deepEqual(await call("stream/cat", bytes), bytes);
+  assert.equal((await call("stream/cat", "")).length, 0);
+  await call("stream/head", Buffer.alloc(65537), 413);
+  assert.equal((await send({}, "/api/stream/cat")).status, 405);
+});
+
+test("cp isolates requests and copies across multiple file reads", async () => {
+  await Promise.all([0, 1, 4096, 8193, 65536].map(async (size) => {
+    const bytes = Buffer.alloc(size, size % 251);
+    assert.deepEqual(await call("cp", bytes), bytes);
+  }));
+});
+
+test("the durable demo origin serves two Rattle frames without accepting a caller URL", async () => {
+  for (const query of ["", "?url=https://example.invalid"]) {
+    const response = await send({}, `/api/proxy${query}`);
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "This file passed through Rattle cp.\nRattle checked both zlib frames.\n");
+  }
+});
+
+test("streaming inflate checks all members, limits and checksums", async () => {
+  const packet = (bytes) => {
+    const compressed = deflateSync(bytes);
+    const header = Buffer.alloc(2);
+    header.writeUInt16BE(compressed.length);
+    return Buffer.concat([header, compressed]);
+  };
+  const blocks = [Buffer.alloc(65536, 65), Buffer.from("last")];
+  const wire = Buffer.concat(blocks.map(packet));
+  assert.deepEqual(await call("stream/inflate", wire), Buffer.concat(blocks));
+  await call("stream/inflate", packet(Buffer.alloc(65537)), 422);
+  await call("stream/inflate", packet(Buffer.alloc(3000000)), 413);
+  await call("stream/inflate", Buffer.from([16, 1]), 413);
+  await call("stream/inflate", wire.subarray(0, 3), 422);
+  await call("stream/inflate", Buffer.alloc(0), 422);
+  wire[5] ^= 1;
+  await call("stream/inflate", wire, 422);
 });
 
 test("decodes zlib streams, rejects bad checksums and bounds expansion", async () => {

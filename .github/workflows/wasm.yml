@@ -17,6 +17,15 @@ jobs:
           persist-credentials: false
       - name: Compare checked upstream programs with x86-64 Linux
         run: bin/rattle matrix
+      - name: Publish the compatibility summary
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs';
+          const rows = JSON.parse(readFileSync('rattle/examples/cloudflare_workers/build/compatibility.json'));
+          console.log(`## ${rows.filter(row => row.result === 'match').length} matches / ${rows.length} upstream programs`);
+          console.log('| Program | Result | Wasm bytes |\n|---|---|---:|');
+          for (const row of rows) console.log(`| ${row.program} | ${row.result} | ${row.bytes ?? '—'} |`);
+          JS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: upstream-compatibility
@@ -38,7 +47,21 @@ jobs:
           node-version: 24
       - run: npm ci
       - name: Install Rust Wasm target
-        run: rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown --no-self-update
+        run: rustup toolchain install 1.99.1 --profile minimal --target wasm32-unknown-unknown,wasm32-unknown-emscripten --no-self-update
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
+          path: emsdk
+          persist-credentials: false
+      - name: Rebuild Rust and Emscripten libc
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: |
+          "$GITHUB_WORKSPACE/emsdk/emsdk" install 7.0.5
+          "$GITHUB_WORKSPACE/emsdk/emsdk" activate 7.0.5
+          source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
+          npm run emscripten
       - name: Check negative proof, rebuild and compare with native Linux
         env:
           RUSTUP_TOOLCHAIN: 1.99.1
@@ -47,6 +70,8 @@ jobs:
         run: git diff --exit-code -- build
       - name: Run workerd HTTP tests
         run: npm test
+      - name: Check backpressure on 1 GiB and measure equivalent stdio workloads
+        run: npm run stress && npm run abi
       - run: npx playwright install --with-deps --only-shell chromium
       - name: Exercise desktop and mobile playgrounds
         run: npm run browser

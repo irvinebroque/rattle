@@ -24,6 +24,16 @@
       "bytes": 160028,
       "sha256": "c7a82fd89c0712f4863d99bfd17a1ce4290f83a424a28316190b141676640737",
       "mir": "ff7695229eedcb9562a48cdd397716d35e235971ec39e86f28344c9289cf73ee"
+    },
+    "cp": {
+      "bytes": 180397,
+      "sha256": "9a19c348b45a2d468f403d2d9620007b554f883ddb1f3054da1d9abe6535be02",
+      "mir": "55d3aacccc426c1beea7c319f8634c51506450400e095353ce6598b91696f7eb"
+    },
+    "frames": {
+      "bytes": 226886,
+      "sha256": "8b89147186583bd0d7e859c6c1e5d6695c55126bcebe849c8c663cf1a64ff6c9",
+      "mir": "e7e15f892074156eacc9404d8c771343ae2cc6c66711e9d150510558a2ce395b"
     }
   },
   "diagnostics": [

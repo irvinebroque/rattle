@@ -26,6 +26,9 @@ fn main() -> Result<(), String> {
     }
     let mut compiler = Compiler::new(&program, Options::new());
     let mut module = compiler.build(main)?;
+    if compiler.census.get(&String::from("rvalue MulAdd")).is_some() {
+        return Err(String::from("The Wasm backend rounds MulAdd twice. Use the native target for fused arithmetic."));
+    }
     if let Ok(limit) = fs::read_to_string("/project/.tools/pages") {
         let pages = limit.parse::<u32>().map_err(|_| String::from("Invalid page limit."))?;
         if pages < compiler.module.memory_pages {
