@@ -19,8 +19,9 @@
   },
   {
     "program": "first_programs/fraction_arithmetic",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 97204,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 320 B stdout"
   },
   {
     "program": "first_programs/game_of_life",
@@ -36,13 +37,14 @@
   },
   {
     "program": "first_programs/grades",
-    "result": "emit",
-    "detail": "unsupported saturating cast to U32"
+    "bytes": 131609,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 297 B stdout"
   },
   {
     "program": "first_programs/grocery_receipt",
     "result": "emit",
-    "detail": "unsupported saturating cast to U32"
+    "detail": "unsupported floating point"
   },
   {
     "program": "first_programs/library_loans",
@@ -58,13 +60,15 @@
   },
   {
     "program": "first_programs/lunar_lander",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 91907,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 521 B stdout"
   },
   {
     "program": "first_programs/matrix_product",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 131536,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/maze",
@@ -80,8 +84,9 @@
   },
   {
     "program": "first_programs/meter_ring_buffer",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 131786,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/prime_explorer",
@@ -115,13 +120,15 @@
   },
   {
     "program": "first_programs/shape_report",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 94595,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 229 B stdout"
   },
   {
     "program": "first_programs/shapes",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 92926,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 220 B stdout"
   },
   {
     "program": "first_programs/tic_tac_toe",
@@ -137,13 +144,15 @@
   },
   {
     "program": "first_programs/weekly_timesheet",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 135162,
+    "result": "runtime",
+    "detail": "Linux SIGILL, Wasm trap"
   },
   {
     "program": "first_programs/word_frequency",
-    "result": "emit",
-    "detail": "unsupported floating point"
+    "bytes": 135127,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 267 B stdout"
   },
   {
     "program": "programs/allocator/app",
@@ -157,8 +166,9 @@
   },
   {
     "program": "programs/allowing/fallible",
-    "result": "emit",
-    "detail": "program.c:23760:4: error: assigning to 'B40' from incompatible type 'unsigned long long'"
+    "bytes": 50820,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/frugal",
@@ -168,8 +178,9 @@
   },
   {
     "program": "programs/allowing/growing",
-    "result": "emit",
-    "detail": "program.c:5212:4: error: assigning to 'B256' from incompatible type 'unsigned long long'"
+    "bytes": 36823,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/allowing/jumping",
@@ -284,8 +295,9 @@
   },
   {
     "program": "programs/blocks",
-    "result": "emit",
-    "detail": "See compiler log"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/boxes",
@@ -294,8 +306,9 @@
   },
   {
     "program": "programs/cancel",
-    "result": "emit",
-    "detail": "See compiler log"
+    "bytes": 855,
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 0 B stdout"
   },
   {
     "program": "programs/cat",
@@ -607,7 +620,7 @@
   {
     "program": "programs/migrating",
     "result": "emit",
-    "detail": "See compiler log"
+    "detail": "unsupported intrinsic Spawn"
   },
   {
     "program": "programs/mutex",
@@ -748,8 +761,9 @@
   },
   {
     "program": "programs/steps/twins",
-    "result": "emit",
-    "detail": "unsupported statement WithWitness(Copy(23), ItemId { hash: 10193761772835966206 }, [Part(15, 0), Part(15, 1), Part(15, 2"
+    "bytes": 206,
+    "result": "match",
+    "detail": "Linux 3, Wasm 3 · 0 B stdout"
   },
   {
     "program": "programs/text",

@@ -169,6 +169,10 @@ Emscripten’s `-sNODERAWSOCKETS` handles the socket calls. The [network hook](s
 
 ## Upstream compatibility
 
+The [Linux comparison](https://github.com/irvinebroque/rattle/actions/runs/50537960625) tested 148 upstream programs. The independent backend emitted 77 WebAssembly modules. **71 matched Linux** and six stopped at runtime on both platforms. Of the other 71 programs, the runner excluded 36, the checker or MIR export rejected 14, and the backend could not lower 21.
+
+The [required matches](scripts/required-matches.json) include all 69 programs that matched under the previous backend and two additional async examples. [`blocks`](../../tests/programs/blocks/src/main.rt) polls an async block and [`cancel`](../../tests/programs/cancel/src/main.rt) drops a suspended future or polls it to completion. Both the Linux comparison and the Worker replay check every required program by name.
+
 On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [in-tree compiler results](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. The difference filter compares outcome categories, not error messages.
 
 Run `npm run matrix -- --worker-fixtures --out-dir build` with an active Emscripten 7.0.5 SDK on x86-64 Linux to regenerate both the snapshot and [replay inputs](build/suite/fixtures.json), then `npm run build` to preview. CI repeats the sweep on each push to `main`, replays the new modules in workerd and attaches `upstream-compatibility` and `workers-replay`.
@@ -179,7 +183,7 @@ To rerun just one fixture without overwriting the full snapshot, use `npm run ma
 
 Every compiled fixture runs through Emscripten. The runner compares status, stdout, stderr, filenames and file bytes against Linux, starting from separate copies of the same inputs. It supplies filenames for `cp/named`, nonempty stdin for `save`, and a longer existing `out` for replacement. It also checks [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) with empty buffers and the original argument and environment fixtures.
 
-`allowing/system` normally exits 42 without using a socket. A [second check](scripts/socket.mjs) sets its argument and environment, maps its fixed `127.0.0.1:7` destination to a private listener inside the offline Linux container, and checks the actual `hello` bytes. Emscripten uses `-sNODERAWSOCKETS` for `node:net` and JSPI to wait for the connection and sleep. No HTTP endpoint accepts a destination. `reopen` still traps at thread creation.
+`allowing/system` normally exits 42 without using a socket. A [second check](scripts/socket.mjs) sets its argument and environment, maps its fixed `127.0.0.1:7` destination to a private listener inside the offline Linux container, and checks the actual `hello` bytes. Emscripten uses `-sNODERAWSOCKETS` for `node:net` and JSPI to wait for the connection and sleep. No HTTP endpoint accepts a destination. The backend rejects `reopen` and other programs that require thread creation.
 
 `POST /api/conformance` runs nine checks in the Worker, including sync success and failure. [Native comparisons](scripts/conformance.mjs) cover an open pipe, hard-linked files, missing input, truncation, replacement, exclusive creation and eight frame sequences. [Stream tests](test/streams.test.mjs) cover short writes, interruption, cancellation, pending reads, memory limits and the exact import list of every published Rattle module.
 
@@ -208,7 +212,7 @@ npm test
 2. [The compiler](scripts/compile.sh) runs `bodies`, `theorem`, then `verdict --mir`. [The emitter](../../compiler/backend/codegen/emscripten/main.rs) decodes that whole-program verdict and refuses to emit a module when the backend reports an unsupported operation. Only the emitter itself uses `--unproved`.
 3. [The differential suite](scripts/compare.mjs) checks 77 native Linux and Wasm executions, including invalid zlib data, buffer boundaries and pixel equality. [The manifest](build/evidence.json) records the SHA-256 of each MIR and module. CI compares a fresh build against the committed files.
 
-The [compiler distribution and cached library proofs](https://github.com/mikamika06/rattleup/releases/tag/rattle-3237c1496), [in-tree emitter](../../compiler/backend/codegen/emscripten), Emscripten, and host are trusted. CI checks the eight rebuilt programs against the committed binaries and MIR hashes, runs the differential suite and publishes a fresh compatibility report. The [compatibility run](https://github.com/irvinebroque/rattle/actions/runs/50533439377) that produced the dashboard tested 148 upstream programs. The fork emitted 63 modules. Of those, 60 matched native Linux and three stopped at runtime on both platforms. The report lists the other 85 programs individually, including exclusions, checker failures and unsupported operations. This experimental backend currently has nine fewer native matches than the previous snapshot.
+The [compiler distribution and cached library proofs](https://github.com/mikamika06/rattleup/releases/tag/rattle-3237c1496), [in-tree emitter](../../compiler/backend/codegen/emscripten), Emscripten, and host are trusted. CI checks the eight rebuilt programs against the committed binaries and MIR hashes, runs the differential suite and publishes a fresh compatibility report.
 
 ### Why keep the emitter experimental?
 

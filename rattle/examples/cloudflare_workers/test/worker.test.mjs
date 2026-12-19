@@ -45,6 +45,9 @@ test("replay every emitted upstream program in Workers against Linux", async () 
   } while (start !== null);
   assert.deepEqual(results.map(row => row.program), snapshot.map(row => row.program));
   assert.deepEqual(results.filter((row, index) => row.result !== snapshot[index].result), []);
+  const required = JSON.parse(readFileSync("scripts/required-matches.json", "utf8"));
+  const matches = new Set(results.filter(row => row.result === "match").map(row => row.program));
+  assert.deepEqual(required.filter(name => !matches.has(name)), [], "Required Linux matches missing from the Worker replay");
 });
 
 test("the dashboard covers every upstream entry point and serves the current snapshot", async () => {
