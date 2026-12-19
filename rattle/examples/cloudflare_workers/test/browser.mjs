@@ -25,13 +25,58 @@ try {
     const ready = () => page.locator("#state").filter({ hasText: "200 OK" }).waitFor();
     await ready();
     await checkWidth();
-    const pixels = () => page.locator("canvas").evaluate((canvas) => canvas.toDataURL());
-    const initial = await pixels();
-    const change = page.waitForResponse((response) => response.url().endsWith("/api/scene"));
-    await page.locator("#direction").press("End");
-    await change;
+    const slider = page.locator("#direction");
+    const animate = page.locator("#animate");
+    const hd = () => page.waitForFunction(() => {
+      const canvas = document.querySelector("#frame");
+      return canvas.width === 1280 && canvas.height === 800 && !document.querySelector("#save").disabled;
+    });
+    await hd();
+    await page.locator("#animate:enabled").waitFor();
+    const requests = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/scene?format=png")) requests.push(request.postDataBuffer()[0]);
+    });
+    const track = await slider.boundingBox();
+    const move = (fraction) => page.mouse.move(track.x + track.width * fraction, track.y + track.height / 2);
+    await move(0.16);
+    await page.mouse.down();
+    await move(0.86);
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector("#frame");
+      if (canvas.width !== 320) return false;
+      const sky = canvas.getContext("2d").getImageData(240, 0, 80, 50);
+      for (let index = 0; index < sky.data.length; index += 4) {
+        if (sky.data[index] === 255 && sky.data[index + 2] === 255) return true;
+      }
+      return false;
+    });
+    assert.deepEqual(requests, []);
+    await page.mouse.up();
     await ready();
-    assert.ok((await pixels()) !== initial);
+    await hd();
+    assert.deepEqual(requests, [Number(await slider.inputValue())]);
+    await slider.press("Home");
+    await ready();
+    await hd();
+    assert.equal(requests.at(-1), 0);
+    await animate.click();
+    await page.waitForFunction(() => document.querySelector("#direction").valueAsNumber > 4);
+    assert.equal(requests.length, 2);
+    await animate.click();
+    await ready();
+    await hd();
+    assert.equal(requests.length, 3);
+    assert.equal(requests.at(-1), Number(await slider.inputValue()));
+    if (viewport.width > 760) {
+      await page.locator("#expand").click();
+      assert.ok(await page.locator(".workbench .source").isHidden());
+      await page.keyboard.press("Escape");
+      assert.ok(await page.locator(".workbench .source").isVisible());
+    }
+    const download = page.waitForEvent("download");
+    await page.locator("#save").click();
+    assert.match((await download).suggestedFilename(), /^rattle-\d+\.png$/);
     for (const [name, result] of [
       ["adler32", "0x11e60398"],
       ["inflate", "Rattle on Workers. ".repeat(8)],

@@ -45,13 +45,21 @@ POST raw bytes to a program to receive raw bytes. `POST /` remains an alias for 
 | [`/api/head`](../../tests/programs/head/src/main.rt) | ≤64 KiB → first line including LF | A successful exit prints exactly the first line | 14 |
 | [`/api/adler32`](../zlib/format/src/adler32.rt) | ≤64 KiB → four big-endian bytes | The checksum matches the AnTT definition | 12 |
 | [`/api/inflate`](../zlib/format/src/zlib.rt) | ≤256 bytes of zlib → ≤64 KiB | The reference decoder matches its mathematical twin | 36 |
-| [`/api/scene`](programs/scene.rt) | Zero or one byte for the light → 160 × 100 RGB | Rust-dialect safety checks, not image correctness | 4 |
+| [`/api/scene`](programs/scene.rt) | Zero or one byte for the light → 160 × 100 RGB or 1280 × 800 PNG with `?format=png` | Rust-dialect safety checks, not image correctness | 4 |
 | [`/api/cp`](../../tests/programs/cp/src/main.rt) | ≤64 KiB → contents of the copy | File identity, truncation and copy history | 4 |
 | [`/api/stream/inflate`](programs/frames.rt) | ≤16 framed zlib members → ≤1 MiB | Accepted member contents, per-frame limit and aggregate loop invariant | 8 |
 
 The [adapter preparation step](scripts/prepare.mjs) reuses the zlib example’s code, specs, invariants and proofs with crate names adjusted. The original checksum and whole-file examples have no functional proof of their stdin/stdout adapters. The [renderer](programs/scene.rt) traces primary, shadow and reflection rays on one thread. It does not port the [upstream multi-threaded renderer](../ray_tracer/README.md) or its rendering-equation proof.
 
 The buffered routes return `413` for input or output over the limit, `422` for an invalid zlib stream, and `405` for GET. The output cap on `/api/inflate` limits the response, not intermediate allocations. Treat this as a research preview. Do not compile untrusted source or rely on this demo to process sensitive data.
+
+## Move the light
+
+Drag the sun or the slider in the [ray tracer](https://rattle-wasm-echo.roundtrip.workers.dev/#scene). A browser worker runs the same `scene.wasm` as Cloudflare at 320 × 200 while you move. When you release the slider or pause the animation, Cloudflare runs Rattle at 1280 × 800 and encodes its RGB rows as a PNG. The HTTP body holds one light byte; the host adds a second byte for the render size (1 for preview, 2 for PNG).
+
+```sh
+printf '\044' | curl -fsS --data-binary @- 'https://rattle-wasm-echo.roundtrip.workers.dev/api/scene?format=png' > frame.png
+```
 
 ## Stream a program
 

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
+import { run } from "../src/runtime.ts";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
@@ -240,4 +241,31 @@ test("the ray tracer responds to light direction and resets between requests", a
   assert.ok(left.equals(await call("scene", Buffer.of(0))));
   await call("scene", Buffer.alloc(2), 413);
   await call("scene/js", "", 404);
+});
+
+test("the browser receives the same Wasm and the Worker PNG preserves every rendered pixel", async () => {
+  const module = await send({}, "/scene.wasm");
+  assert.equal(module.headers.get("content-type"), "application/wasm");
+  const bytes = Buffer.from(await module.arrayBuffer());
+  assert.ok(bytes.equals(readFileSync("build/scene.wasm")));
+  const response = await send({ method: "POST", body: Buffer.of(64) }, "/api/scene?format=png");
+  assert.equal(response.headers.get("content-type"), "image/png");
+  assert.equal(response.headers.get("x-rattle-writes"), "800");
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), 1280);
+  assert.equal(png.readUInt32BE(20), 800);
+  const rows = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+  const stride = 1280 * 3;
+  const rgb = Buffer.alloc(800 * stride);
+  for (let row = 0; row < 800; row++) {
+    const start = row * (stride + 1);
+    assert.equal(rows[start], 1);
+    const line = rows.subarray(start + 1, start + stride + 1);
+    for (let index = 3; index < stride; index++) line[index] += line[index - 3];
+    line.copy(rgb, row * stride);
+  }
+  const expected = run(new WebAssembly.Module(bytes), Buffer.of(64, 2), rgb.length);
+  assert.ok(rgb.equals(expected.output));
+  await call("scene?format=png", Buffer.alloc(2), 413);
 });

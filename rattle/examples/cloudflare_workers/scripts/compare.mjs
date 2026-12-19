@@ -18,12 +18,13 @@ const cases = {
   ],
   adler32: [...payloads, Buffer.from("Wikipedia")],
   inflate: [...streams, Buffer.alloc(0), Buffer.from("invalid"), streams[3].subarray(0, -1)],
-  scene: [0, 64, 128, 255].map((value) => Buffer.from([value])),
+  scene: [Buffer.of(0), Buffer.of(64, 1), Buffer.of(128, 2), Buffer.of(255, 2)],
 };
 for (const [name, inputs] of Object.entries(cases)) {
   const module = new WebAssembly.Module(readFileSync(`/out/${name}.wasm`));
   for (const [index, input] of inputs.entries()) {
-    const native = spawnSync(`/out/${name}.native`, { input, timeout: 15000 });
+    const capacity = name === "scene" ? [48000, 192000, 3072000][input[1] ?? 0] : 65536;
+    const native = spawnSync(`/out/${name}.native`, { input, timeout: 15000, maxBuffer: 4 * 1024 * 1024 });
     if (native.error) throw native.error;
     const label = `${name} case ${index} (${input.length} bytes)`;
     assert.equal(
@@ -31,12 +32,12 @@ for (const [name, inputs] of Object.entries(cases)) {
       name === "inflate" && index >= streams.length ? 2 : 0,
       `${label}: ${native.signal || native.stderr}`,
     );
-    const wasm = run(module, input, 65536);
+    const wasm = run(module, input, capacity);
     assert.equal(wasm.status, native.status, label);
     assert.ok(native.stdout.equals(wasm.output), `${label}: native and Wasm stdout differ`);
     if (name === "inflate" && !native.status)
       assert.ok(native.stdout.equals(payloads[index % payloads.length]));
-    if (name === "scene") assert.equal(native.stdout.length, 48000);
+    if (name === "scene") assert.equal(native.stdout.length, capacity);
   }
   console.log(`${name}: ${inputs.length} native/Wasm comparisons passed`);
 }

@@ -23,50 +23,126 @@ fn sphere(origin: Vector, ray: Vector, center: Vector, radius: f64) -> f64 {
     if hit > 0.001 { hit } else { 1000.0 }
 }
 
-fn trace(origin: Vector, ray: Vector, sun: Vector, bounce: bool) -> Vector {
-    let orange = (-0.61, 0.95, 3.2);
-    let blue = (0.83, 0.54, 2.5);
-    let first = sphere(origin, ray, orange, 0.95);
-    let second = sphere(origin, ray, blue, 0.54);
+fn mix(left: Vector, right: Vector, amount: f64) -> Vector {
+    offset(left, offset(right, left, -1.0), amount)
+}
+
+fn smooth(value: f64) -> f64 {
+    let weight = value.clamp(0.0, 1.0);
+    weight * weight * (3.0 - 2.0 * weight)
+}
+
+fn ridge(position: f64) -> f64 {
+    (position - position.floor() - 0.5).abs()
+}
+
+fn peaks(position: f64) -> f64 {
+    0.057 * ridge(position) + 0.038 * ridge(position * 2.62 + 0.25)
+        + 0.021 * ridge(position * 5.71) + 0.011 * ridge(position * 13.1)
+        + 0.006 * ridge(position * 28.9) + 0.003 * ridge(position * 53.0)
+}
+
+fn sky(ray: Vector, sun: Vector) -> Vector {
+    let height = ray.1.max(0.0);
+    let dusk = mix((255.0, 148.0, 106.0), (70.0, 65.0, 152.0), smooth(height * 3.35));
+    let sky = mix(dusk, (12.0, 24.0, 73.0), smooth((height - 0.19) * 2.7));
+    let separation = (1.0 - dot(ray, sun)).max(0.0);
+    let glow = 1.0 / (1.0 + separation * 48.0);
+    let disk = smooth((0.00091 - separation) * 12000.0);
+    let light = offset(sky, (204.0, 117.0, 18.0), glow);
+    let horizon = offset(light, (170.0, 182.0, 207.0), disk + 0.47 / (1.0 + separation * 800.0));
+    if height > 0.11 { return horizon; }
+    let azimuth = ray.0 + ray.2 * 0.18;
+    let far = 0.012 + peaks(azimuth * 3.8) + 0.05 * ridge(azimuth * 1.5);
+    let near = 0.85 * peaks(azimuth * 2.7 + 0.4);
+    let mist = mix((98.0, 63.0, 127.0), horizon, 0.56 + glow * 0.46 - height * 3.0);
+    let hills = mix(horizon, mist, smooth((far - height) * 460.0));
+    mix(hills, (47.0, 42.0, 101.0), smooth((near - height) * 450.0) * (0.48 + height * 8.0 - glow * 0.35))
+}
+
+fn shade(hit: Vector, light: Vector, center: Vector) -> f64 {
+    let delta = offset(center, hit, -1.0);
+    let along = dot(delta, light).max(0.0);
+    let distance = dot(delta, delta);
+    let radius = center.1;
+    let penumbra = 0.055 + along * 0.42;
+    let shadow = smooth(0.5 + (radius * radius - distance + along * along) / (penumbra * radius));
+    let contact = radius * radius / distance;
+    (1.0 - shadow * 0.72) * (1.0 - contact * contact * 0.8)
+}
+
+fn tile(position: f64, width: f64) -> f64 {
+    let index = position.floor();
+    let edge = 0.5 - (position - index - 0.5).abs();
+    let coverage = (edge / width).min(1.0);
+    if index as i32 & 1 == 0 { coverage } else { -coverage }
+}
+
+fn trace(origin: Vector, ray: Vector, sun: Vector, key: Vector, depth: u8) -> Vector {
+    let copper = (-0.73, 0.99, 3.48);
+    let cobalt = (1.19, 0.73, 3.90);
+    let chrome = (0.30, 0.35, 2.56);
+    let first = sphere(origin, ray, copper, copper.1);
+    let second = sphere(origin, ray, cobalt, cobalt.1);
+    let third = sphere(origin, ray, chrome, chrome.1);
     let ground = if ray.1 < -0.001 { -origin.1 / ray.1 } else { 1000.0 };
-    let distance = first.min(second).min(ground);
-    if distance > 50.0 {
-        return offset((247.0, 228.0, 190.0), (-430.0, -295.0, -80.0), ray.1.clamp(0.0, 0.5));
-    }
+    let distance = first.min(second).min(third).min(ground);
+    if distance >= 1000.0 { return sky(ray, sun); }
     let hit = offset(origin, ray, distance);
-    let (normal, pigment, mirror) = if distance == ground {
-        let tile = ((hit.0.floor() as i32) ^ (hit.2.floor() as i32)) & 1;
-        let color = if tile == 0 { (247.0, 231.0, 197.0) } else { (82.0, 100.0, 125.0) };
-        ((0.0, 1.0, 0.0), color, 0.12)
-    } else if distance == first {
-        (unit(offset(hit, orange, -1.0)), (255.0, 78.0, 12.0), 0.20)
+    if distance == ground {
+        let width = distance * (if depth == 2 { 0.0008 } else { 0.005 });
+        let check = tile(hit.0, width) * tile(hit.2, width / -ray.1);
+        let shade = shade(hit, key, copper) * shade(hit, key, cobalt) * shade(hit, key, chrome);
+        let slate = mix((29.0, 33.0, 63.0), (121.0, 120.0, 160.0), 0.5 + 0.5 * check);
+        let color = mix((8.0, 9.0, 22.0), slate, shade);
+        let reflected = (ray.0, -ray.1, ray.2);
+        let reflection = if depth == 2 {
+            trace(hit, reflected, sun, key, 1)
+        } else { sky(reflected, sun) };
+        let gloss = 0.15 + 0.68 * (1.0 + ray.1).powi(4);
+        return mix(color, reflection, gloss * (0.22 + 0.78 * shade));
+    }
+    let (center, pigment, mirror) = if distance == first {
+        (copper, (255.0, 68.0, 10.0), 0.20)
+    } else if distance == second {
+        (cobalt, (12.0, 81.0, 236.0), 0.32)
     } else {
-        (unit(offset(hit, blue, -1.0)), (30.0, 83.0, 178.0), 0.52)
+        (chrome, (190.0, 204.0, 227.0), 0.86)
     };
-    let shadow = sphere(hit, sun, orange, 0.95) < 50.0 || sphere(hit, sun, blue, 0.54) < 50.0;
-    let light = if shadow { 0.28 } else { 0.28 + 0.78 * dot(normal, sun).max(0.0) };
-    let reflected = offset(ray, normal, -2.0 * dot(ray, normal));
-    let shine = if shadow { 0.0 } else { dot(reflected, sun).max(0.0).powi(48) * 240.0 };
-    let color = offset((shine, shine, shine), pigment, light);
-    if !bounce { return color; }
-    let other = trace(offset(hit, normal, 0.002), reflected, sun, false);
-    offset(color, offset(other, color, -1.0), mirror)
+    let normal = unit(offset(hit, center, -1.0));
+    let facing = -dot(ray, normal);
+    let reflected = offset(ray, normal, 2.0 * facing);
+    let diffuse = 0.25 + 0.16 * normal.1 + 0.91 * dot(normal, key).max(0.0);
+    let base = offset((3.0, 3.0, 12.0), pigment, diffuse);
+    let reflection = if depth > 0 {
+        trace(offset(hit, normal, 0.002), reflected, sun, key, depth - 1)
+    } else { sky(reflected, sun) };
+    let fresnel = mirror + (1.0 - mirror) * (1.0 - facing).powi(4);
+    let color = mix(base, reflection, fresnel);
+    let highlight = dot(reflected, key).max(0.0);
+    let rim = dot(normal, sun).max(0.0);
+    let lit = offset(color, (255.0, 173.0, 85.0), rim * rim + 0.36 * highlight.powi(12));
+    offset(lit, (330.0, 307.0, 282.0), highlight.powi(128))
 }
 
 fn main() -> u8 {
-    let mut slider = [110u8];
-    if std::io::read(0, &mut slider).is_err() { return 1; }
-    let sun = unit((slider[0] as f64 / 70.0 - 1.8, 1.0, -0.65));
-    let mut row = [0u8; 160 * 3];
-    for vertical in 0..100 {
-        for column in 0..160 {
-            let ray = unit((column as f64 - 79.5, 25.0 - vertical as f64, 124.0));
-            let color = trace((0.0, 1.55, -0.45), ray, sun, true);
+    let mut input = [36u8, 0];
+    if std::io::read(0, &mut input).is_err() { return 1; }
+    let width: usize = match input[1] { 1 => 320, 2 => 1280, _ => 160 };
+    let position = input[0] as f64 / 127.5 - 1.0;
+    let sun = unit((position * 0.61, 0.235 - 0.085 * position * position, 1.0));
+    let key = unit((position * 2.3, 1.0, -0.72));
+    let pitch = 1.44 / width as f64;
+    let mut row = [0u8; 1280 * 3];
+    for vertical in 0..width * 5 / 8 {
+        for column in 0..width {
+            let ray = unit(((column as f64 + 0.5) * pitch - 0.72, 0.32 - (vertical as f64 + 0.5) * pitch, 1.0));
+            let color = trace((0.0, 1.4, -0.45), ray, sun, key, 2);
             row[3 * column] = color.0 as u8;
             row[3 * column + 1] = color.1 as u8;
             row[3 * column + 2] = color.2 as u8;
         }
-        if std::io::write_all(1, &row).is_err() { return 1; }
+        if std::io::write_all(1, &row[..width * 3]).is_err() { return 1; }
     }
     0
 }

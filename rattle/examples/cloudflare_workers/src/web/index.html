@@ -73,14 +73,26 @@
           </section>
           <section class="terminal">
             <div class="bar">
-              <strong id="output-title">Render</strong><span id="dimensions">160 × 100 · RGB</span>
+              <strong id="output-title">Render</strong>
+              <div class="render-info">
+                <span id="dimensions"></span>
+                <div id="tools">
+                  <button id="save" title="Save PNG" aria-label="Save PNG" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                  </button>
+                  <button id="expand" title="Expand render" aria-label="Expand render" aria-pressed="false">
+                    <svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+                  </button>
+                </div>
+              </div>
             </div>
             <div id="picture">
               <canvas
                 id="frame"
-                width="160"
-                height="100"
-                aria-label="Two reflective spheres on a checkered floor"
+                width="1280"
+                height="800"
+                aria-label="Copper, cobalt and chrome spheres at sunset. Drag horizontally or use the light slider."
+                title="Drag to move the sun"
               ></canvas>
             </div>
             <div id="console" hidden>
@@ -91,18 +103,26 @@
               <pre id="output" tabindex="0"></pre>
             </div>
             <div class="controls">
-              <label id="sun"
-                >Light position<input id="direction" type="range" min="0" max="255" value="36"
-              /></label>
+              <div id="sun">
+                <label for="direction">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+                  Light position
+                </label>
+                <input id="direction" type="range" min="0" max="255" value="36" />
+                <button id="animate" class="primary" disabled>
+                  <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 1l11 7-11 7Z" /></svg>
+                  <b>Animate</b>
+                </button>
+              </div>
               <p id="hint" hidden></p>
-              <button id="run" class="primary" disabled>
+              <button id="run" class="primary" hidden disabled>
                 <svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 1l11 7-11 7Z" /></svg>Run<span
                   >⌘ ↵</span
                 >
               </button>
             </div>
-            <div class="bar foot" aria-live="polite">
-              <strong id="state">Waiting for Worker</strong><span id="measurement"></span>
+            <div class="bar foot">
+              <strong id="state" aria-live="polite">Waiting for Worker</strong><span id="measurement"></span>
             </div>
           </section>
         </div>

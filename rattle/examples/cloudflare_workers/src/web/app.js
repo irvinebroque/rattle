@@ -1,3 +1,5 @@
+import { mountScene } from "/scene.js";
+
 const byId = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -6,10 +8,11 @@ const examples = {
   scene: {
     title: "Ray tracer",
     file: "examples/cloudflare_workers/programs/scene.rt",
-    start: "fn sphere",
+    start: "fn main",
+    endpoint: "scene?format=png",
     coverage:
       "Rattle checks this single-threaded renderer for safety. It does not prove the image is physically correct. Native Linux and Wasm produce identical pixels for four light positions.",
-    command: "printf '\\044' | curl -sS --data-binary @- $URL > frame.rgb",
+    command: "printf '\\$LIGHT' | curl -fsS --data-binary @- '$URL' > frame.png",
   },
   adler32: {
     title: "Adler-32",
@@ -71,6 +74,7 @@ const examples = {
 let catalog;
 let selected;
 let pending;
+let scene;
 const formatBytes = (size) => `${size.toLocaleString("en-US")} B`;
 const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -149,13 +153,14 @@ function firstLine(body, signal) {
 }
 
 async function run() {
+  scene?.stop();
   pending?.abort();
   pending = new AbortController();
   const signal = pending.signal;
   const name = selected;
   byId("run").disabled = true;
   byId("state").className = "";
-  byId("state").textContent = "Running…";
+  byId("state").textContent = scene ? "Rendering on Worker…" : "Running…";
   byId("measurement").textContent = "";
   byId("output").textContent = "";
   try {
@@ -183,15 +188,10 @@ async function run() {
       ? await firstLine(body, signal) : await post(examples[name].endpoint ?? name, body, signal);
     if (signal.aborted) return;
     if (name === "scene") {
-      const context = byId("frame").getContext("2d");
-      const pixels = context.createImageData(160, 100);
-      for (let pixel = 0; pixel < 16000; pixel++) {
-        pixels.data[pixel * 4] = bytes[pixel * 3];
-        pixels.data[pixel * 4 + 1] = bytes[pixel * 3 + 1];
-        pixels.data[pixel * 4 + 2] = bytes[pixel * 3 + 2];
-        pixels.data[pixel * 4 + 3] = 255;
-      }
-      context.putImageData(pixels, 0, 0);
+      const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      if (!signal.aborted) scene.paint(image);
+      image.close();
+      if (signal.aborted) return;
     } else {
       byId("output").textContent = name === "adler32" ? "0x" + hex(bytes) : decoder.decode(bytes);
       byId("dimensions").textContent = `${formatBytes(body.length)} in → ${formatBytes(bytes.length)} out`;
@@ -214,6 +214,8 @@ async function run() {
 
 function route() {
   pending?.abort();
+  scene?.dispose();
+  scene = null;
   const hash = location.hash.slice(1);
   const section = ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
   for (const [id, tab] of [
@@ -239,8 +241,8 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   byId("play").href = `#${selected}`;
-  byId("picture").hidden = byId("sun").hidden = !image;
-  byId("console").hidden = byId("hint").hidden = image;
+  byId("picture").hidden = byId("sun").hidden = byId("tools").hidden = !image;
+  byId("console").hidden = byId("hint").hidden = byId("run").hidden = image;
   byId("input").value = program.sample || "";
   byId("file").textContent = program.file.split("/").slice(-2).join("/");
   byId("view").href = repo + program.file;
@@ -248,9 +250,11 @@ function route() {
   byId("hint").textContent = program.hint || "";
   byId("coverage").textContent = program.coverage;
   byId("output-title").textContent = image ? "Render" : program.title;
-  byId("dimensions").textContent = image ? "160 × 100 · RGB" : "";
-  byId("command").textContent = program.command.replace("$URL", `${location.origin}/api/${program.endpoint ?? selected}`);
+  byId("dimensions").textContent = "";
+  const command = program.command.replace("$URL", `${location.origin}/api/${program.endpoint ?? selected}`);
+  byId("command").textContent = command;
   renderCode(catalog.source[selected], program.start);
+  if (image) scene = mountScene(run, () => pending?.abort(), command);
   run();
 }
 
@@ -396,7 +400,6 @@ async function race() {
 try {
   catalog = await (await fetch("/api/build")).json();
   byId("run").onclick = run;
-  byId("direction").onchange = run;
   byId("input").oninput = () => {
     pending?.abort();
     byId("run").disabled = false;

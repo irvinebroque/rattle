@@ -3,6 +3,9 @@ import head from "../build/head.wasm";
 import adler32 from "../build/adler32.wasm";
 import inflate from "../build/inflate.wasm";
 import scene from "../build/scene.wasm";
+import sceneUrl from "../build/scene.wasm?url&inline";
+import { Buffer } from "node:buffer";
+import { png } from "./png";
 import rust from "../build/rust.wasm";
 import stdio from "../build/stdio.wasm";
 import cp from "../build/cp.wasm";
@@ -19,27 +22,33 @@ import compatibility from "../build/compatibility.json";
 import page from "./web/index.html?raw";
 import styles from "./web/style.css?raw";
 import script from "./web/app.js?raw";
+import preview from "./web/preview.js?raw";
+import controls from "./web/scene.js?raw";
 
 export { RattleVolume } from "./volume";
 
 const maxBytes = 65536;
+const frame = { width: 1280, height: 800 };
 const programs = { cat, head, adler32, inflate, scene };
 type Program = keyof typeof programs;
 const pages = new Map([
   ["/", [page, "text/html"]],
   ["/lab.css", [styles, "text/css"]],
   ["/lab.js", [script, "text/javascript"]],
+  ["/preview.js", [preview, "text/javascript"]],
+  ["/scene.js", [controls, "text/javascript"]],
   ["/rattle.svg", ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#ff6227" d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2zM2 27l10 9H2z"/></svg>', "image/svg+xml"]],
   ["/api/build", [JSON.stringify(catalog), "application/json"]],
   ["/api/compatibility", [JSON.stringify(compatibility), "application/json"]],
 ]);
 
-function asset([body, type]: string[], method: string) {
+function asset([body, type]: string[], method: string, path: string) {
   return new Response(method === "HEAD" ? null : body, {
     headers: {
       "Content-Type": `${type}; charset=utf-8`,
       "Content-Security-Policy":
-        "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+        "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'" +
+        (path === "/preview.js" ? "; script-src 'self' 'wasm-unsafe-eval'" : ""),
       "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff",
     },
@@ -78,8 +87,9 @@ function reference(engine: string, input: Uint8Array) {
   return { status: 0, read: input.length, output, memory, writes: 0 };
 }
 
-function execute(name: Program, engine: string, input: Uint8Array) {
-  const capacity = { cat: input.length, head: input.length, adler32: 4, inflate: maxBytes, scene: 48000 }[
+function execute(name: Program, engine: string, input: Uint8Array, hd: boolean) {
+  if (hd) input = Uint8Array.of(input[0] ?? 36, 2);
+  const capacity = { cat: input.length, head: input.length, adler32: 4, inflate: maxBytes, scene: hd ? frame.width * frame.height * 3 : 48000 }[
     name
   ];
   const result = engine === "emscripten" ? emscripten(stdio, input)
@@ -100,9 +110,9 @@ function execute(name: Program, engine: string, input: Uint8Array) {
       `${name}: exit ${status}, read ${read}/${input.length}, wrote ${output.length}/${capacity}`,
     );
   }
-  return new Response(output, {
+  return new Response(hd ? png(output, frame.width, frame.height) : output, {
     headers: {
-      "Content-Type": "application/octet-stream",
+      "Content-Type": hd ? "image/png" : "application/octet-stream",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       "X-Engine": engine,
@@ -114,7 +124,14 @@ function execute(name: Program, engine: string, input: Uint8Array) {
 
 export default {
   async fetch(request, env, ctx) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (path === "/scene.wasm" && (request.method === "GET" || request.method === "HEAD")) {
+      const bytes = Buffer.from(sceneUrl.slice(sceneUrl.indexOf(",") + 1), "base64");
+      return new Response(request.method === "HEAD" ? null : bytes, {
+        headers: { "Content-Type": "application/wasm", "Cache-Control": "no-cache" },
+      });
+    }
     if (path === "/api/stream/head" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       return firstLine(head, ctx, maxBytes);
     }
@@ -124,7 +141,7 @@ export default {
     }
     const entry = pages.get(path);
     if (entry && (request.method === "GET" || request.method === "HEAD"))
-      return asset(entry, request.method);
+      return asset(entry, request.method, path);
     const route = /^\/api\/(cat|head|scene|inflate|adler32)(?:\/(js|rust|rattle|emscripten|rattle-emscripten))?$/.exec(path);
     const proxy = path === "/api/proxy";
     const live = proxy ? "inflate" : /^\/api\/stream\/(cat|head|inflate)$/.exec(path)?.[1];
@@ -182,7 +199,7 @@ export default {
           "X-Content-Type-Options": "nosniff", "X-Rattle-Program": "cp", "X-Rattle-IO": "node:fs",
         } });
       }
-      return execute(name, route?.[2] ?? "rattle", input);
+      return execute(name, route?.[2] ?? "rattle", input, name === "scene" && url.searchParams.get("format") === "png");
     } catch (error) {
       if (proxy) {
         console.warn({ program: "proxy", failure: error instanceof Error ? error.name : "origin" });
