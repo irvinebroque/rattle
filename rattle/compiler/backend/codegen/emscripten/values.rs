@@ -127,6 +127,24 @@ impl Module<'_> {
             Rvalue::StaticPointer(id) | Rvalue::ThreadLocalPointer(id) => {
                 format!("PTR(g{})", intern(&mut self.data, id))
             }
+            Rvalue::SizeFrom(GenericArg::TablePart(ptr, index)) => {
+                self.slot(ptr, Slot::Size(index))
+            }
+            Rvalue::AlignFrom(GenericArg::TablePart(ptr, index)) => {
+                self.slot(ptr, Slot::Align(index))
+            }
+            Rvalue::IsSame(GenericArg::FromTable(a), GenericArg::FromTable(b)) => {
+                format!("({} == {})", operand(a), operand(b))
+            }
+            Rvalue::TablePointer(term) => {
+                let table = intern(&mut self.tables, f.env.lookup(term).unwrap());
+                format!("PTR(&witnesses[{table}])")
+            }
+            Rvalue::BitCast(from, to, x) => {
+                let size = self.types.layout(f.resolve(from)).unwrap().size();
+                assert_eq!(size, self.types.layout(f.resolve(to)).unwrap().size());
+                operand(x)
+            }
             Rvalue::FunctionPointer(call) => format!("PTR(&f{})", self.function(f, call)),
             Rvalue::Intrinsic(op, args) => self.intrinsic(f, target, op, args),
             Rvalue::ChooseBits(mir::Format::Binary64, x) => operand(x),
@@ -148,7 +166,9 @@ impl Module<'_> {
                 let v = format!("F64({})", operand(x));
                 match to {
                     mir::IntTy::U8 => format!("(!({v}>0)?0:{v}>=255?255:(uint8_t){v})"),
-                    mir::IntTy::I32 => format!("(__builtin_isnan({v})?0:{v}<=INT32_MIN?INT32_MIN:{v}>=INT32_MAX?INT32_MAX:(int32_t){v})"),
+                    mir::IntTy::I32 => format!(
+                        "(__builtin_isnan({v})?0:{v}<=INT32_MIN?INT32_MIN:{v}>=INT32_MAX?INT32_MAX:(int32_t){v})"
+                    ),
                     _ => panic!("unsupported saturating cast to {to:?}"),
                 }
             }

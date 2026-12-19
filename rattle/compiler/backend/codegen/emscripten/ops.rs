@@ -29,6 +29,19 @@ impl Module<'_> {
                 U::ToWhole(_, mir::Rounding::TowardNegative) => {
                     format!("BITS(__builtin_floor(F64({x})))")
                 }
+                U::ToWhole(_, mir::Rounding::TiesAway) => {
+                    format!("BITS(__builtin_round(F64({x})))")
+                }
+                U::ToWhole(_, mir::Rounding::TowardZero) => {
+                    format!("BITS(__builtin_trunc(F64({x})))")
+                }
+                U::ToWhole(_, mir::Rounding::TowardPositive) => {
+                    format!("BITS(__builtin_ceil(F64({x})))")
+                }
+                U::ToWhole(_, mir::Rounding::TiesEven) => {
+                    format!("BITS(__builtin_nearbyint(F64({x})))")
+                }
+                U::IsNan => format!("__builtin_isnan(F64({x}))"),
                 _ => panic!("unsupported floating point operator {op:?}"),
             };
         }
@@ -41,6 +54,10 @@ impl Module<'_> {
             U::Not => format!("({})(~{x})", self.ctype(t)),
             U::Neg => format!("(0ULL-{x})"),
             U::SwapBytes => format!("__builtin_bswap{bits}({x})"),
+            U::CountOnes if bits <= 64 => format!("__builtin_popcountll((uint{bits}_t){x})"),
+            U::LeadingZeros if bits <= 64 => {
+                format!("({x} ? __builtin_clzll({x}) - (64 - {bits}) : {bits})")
+            }
             U::TrailingZeros if bits <= 64 => format!("({x} ? __builtin_ctzll({x}) : {bits})"),
             _ => panic!("unsupported unary operator {op:?}"),
         }
@@ -119,7 +136,8 @@ impl Module<'_> {
         if matches!(op, I::SpinLoop | I::Fence) {
             return String::from("0");
         }
-        let x = operand(args.next().unwrap());
+        let first = args.next().unwrap();
+        let x = operand(first);
         match op {
             I::Transmute(_, _) | I::Addr | I::BlackBox(_) => x,
             I::Select(_) => format!(
@@ -127,6 +145,24 @@ impl Module<'_> {
                 operand(args.next().unwrap()),
                 operand(args.next().unwrap())
             ),
+            I::Wide(WideOp::WideningMul, _) => {
+                let y = operand(args.next().unwrap());
+                let ty = self.number(f.ty(first));
+                let bits = self.types.layout(f.ty(first)).unwrap().size() * 8;
+                assert!(bits <= 64);
+                let (lo, low) = self.field(target, 0, 0);
+                let (hi, high) = self.field(target, 0, 1);
+                let a = self.ctype(low);
+                let b = self.ctype(high);
+                let pair = self.ctype(target);
+                let mut product = format!("(__uint128_t)({ty}){x} * ({ty}){y}");
+                for addend in args {
+                    product.push_str(&format!(" + ({ty}){}", operand(addend)));
+                }
+                format!(
+                    "({{ {pair} pair={{0}}; __uint128_t n={product}; PUT({a},&pair,{lo},n); PUT({b},&pair,{hi},n>>{bits}); pair; }})"
+                )
+            }
             I::Wide(op, _) => {
                 let operation = match op {
                     WideOp::OverflowingMul => "mul",
@@ -139,7 +175,9 @@ impl Module<'_> {
                 let (flag, _) = self.field(target, 0, 1);
                 let c = self.number(t);
                 let pair = self.ctype(target);
-                format!("({{ {pair} pair={{0}}; {c} n; int ov=__builtin_{operation}_overflow(({c}){x},({c}){y},&n); PUT({c},&pair,{offset},n); PUT(uint8_t,&pair,{flag},ov); pair; }})")
+                format!(
+                    "({{ {pair} pair={{0}}; {c} n; int ov=__builtin_{operation}_overflow(({c}){x},({c}){y},&n); PUT({c},&pair,{offset},n); PUT(uint8_t,&pair,{flag},ov); pair; }})"
+                )
             }
             I::WithAddr => operand(args.next().unwrap()),
             I::MapPages => format!("map_pages({x})"),
@@ -154,7 +192,9 @@ impl Module<'_> {
                 if self.types.layout(t).unwrap().size() == 0 {
                     return String::from("0");
                 }
-                format!("({{ {a} r={{0}}; for(size_t i=0;i<{count};i++) PUT({elem},&r,i*sizeof({elem}),{x}); r; }})")
+                format!(
+                    "({{ {a} r={{0}}; for(size_t i=0;i<{count};i++) PUT({elem},&r,i*sizeof({elem}),{x}); r; }})"
+                )
             }
             // Each instance owns its memory. No suspension can occur within an atomic operation.
             I::AtomicLoad(_, ty) => format!("GET({},{x},0)", self.ctype(f.resolve(ty))),

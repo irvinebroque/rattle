@@ -4,6 +4,8 @@
 //! never chooses a Rattle field offset, enum tag or pointer width. Aggregate
 //! reads and writes use memcpy so even unaligned projections are legal.
 mod data;
+mod dispatch;
+use dispatch::Slot;
 mod ops;
 mod values;
 mod vector;
@@ -28,6 +30,8 @@ struct Module<'a> {
     types: Types<'a>,
     functions: Vec<Instance>,
     data: Vec<ItemId>,
+    tables: Vec<Concrete>,
+    slots: Vec<Slot>,
     sizes: Vec<u64>,
     inputs: bool,
     declarations: String,
@@ -172,6 +176,8 @@ fn main() {
         types: Types::new(&items),
         functions: vec![(entry, Vec::new())],
         data: Vec::new(),
+        tables: Vec::new(),
+        slots: Vec::new(),
         sizes: Vec::new(),
         inputs: false,
         declarations: String::new(),
@@ -181,10 +187,17 @@ fn main() {
     // Calls append new monomorphizations to this queue. A function can
     // refer back to its own index even before its body is complete.
     let mut i = 0;
+    let mut rows = 0;
+    let mut cols = 0;
     while i < m.functions.len() {
-        let (_, packed) = functions.get(&m.functions[i].0).unwrap();
-        m.emit(i, packed);
-        i += 1;
+        while i < m.functions.len() {
+            let (_, packed) = functions.get(&m.functions[i].0).unwrap();
+            m.emit(i, packed);
+            i += 1;
+        }
+        m.wire(rows, cols);
+        rows = m.tables.len();
+        cols = m.slots.len();
     }
     eprintln!("Lowered {i} Rattle function instances");
     let mut index = 0;
@@ -203,6 +216,13 @@ fn main() {
         out.push_str("#ifdef RATTLE_STANDALONE\nuint64_t rattle_inputs[6];\n");
         out.push_str("__attribute__((export_name(\"rattle_map\"))) uint64_t rattle_map(uint64_t bytes) { return map_pages(bytes); }\n");
         out.push_str("#else\n#error argv and environment require the standalone host\n#endif\n");
+    }
+    if !m.tables.is_empty() {
+        out.push_str(&format!(
+            "static uint64_t witnesses[{}][{}];\n",
+            rows,
+            cols.max(1)
+        ));
     }
     out.push_str(&m.declarations);
     out.push_str(&m.code);
@@ -257,6 +277,15 @@ impl Module<'_> {
                 Statement::Store(dest, src) => {
                     let (p, t) = self.place(f, dest);
                     self.store(&p, 0, t, &operand(src))
+                }
+                Statement::Call(n, FunctionRef::Indirect(pointer), args) => {
+                    self.indirect(f, n, operand(pointer), args)
+                }
+                Statement::Call(n, FunctionRef::Method(witness, id, index, params), args)
+                    if !matches!(witness, GenericArg::Known(_)) =>
+                {
+                    let pointer = self.method_slot(f, witness, id, index, params);
+                    self.indirect(f, n, pointer, args)
                 }
                 Statement::Call(n, callee, args) => {
                     let index = self.function(f, callee);

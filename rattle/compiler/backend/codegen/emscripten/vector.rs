@@ -21,6 +21,30 @@ impl Module<'_> {
         };
         match op {
             VectorOp::FromArray(x) | VectorOp::ToArray(x) | VectorOp::Reinterpret(x) => operand(x),
+            VectorOp::Select(mask, x, y) => {
+                let View::Simd(t, count) = self.types.view(target) else {
+                    panic!("expected SIMD");
+                };
+                let condition = match mask {
+                    mir::Mask::TrueLanes(m) => self.lane(f, m),
+                    mir::Mask::TopBits(m) => {
+                        let View::Simd(lane, _) = self.types.view(f.ty(m)) else {
+                            panic!("expected SIMD mask");
+                        };
+                        let bit = self.types.layout(lane).unwrap().size() * 8 - 1;
+                        format!("({} >> {bit})", self.lane(f, m))
+                    }
+                    mir::Mask::FirstLanes(n) => format!("i < {}", operand(n)),
+                    mir::Mask::SetBits(m) => format!("(({} >> i) & 1)", operand(m)),
+                };
+                let v = self.ctype(target);
+                let elem = self.ctype(t);
+                let a = self.lane(f, x);
+                let b = self.lane(f, y);
+                format!(
+                    "({{ {v} r={{0}}; for(size_t i=0;i<{count};i++) PUT({elem},&r,i*sizeof({elem}),({condition}) ? {a} : {b}); r; }})"
+                )
+            }
             VectorOp::ToBitmask(x) => {
                 let View::Simd(t, count) = self.types.view(f.ty(x)) else {
                     panic!("expected SIMD");
@@ -31,7 +55,9 @@ impl Module<'_> {
                     self.types.layout(t).unwrap().size() * 8 - 1
                 };
                 let lane = self.lane(f, x);
-                format!("({{ uint64_t m=0; for(size_t i=0;i<{count};i++) m|=(uint64_t)({lane}>>{top})<<i; m; }})")
+                format!(
+                    "({{ uint64_t m=0; for(size_t i=0;i<{count};i++) m|=(uint64_t)({lane}>>{top})<<i; m; }})"
+                )
             }
             VectorOp::EachLane(r) | VectorOp::AllOnesIf(r) => {
                 let View::Simd(t, count) = self.types.view(target) else {
@@ -48,7 +74,9 @@ impl Module<'_> {
                     }
                     other => panic!("unsupported SIMD expression {other:?}"),
                 };
-                format!("({{ {v} r={{0}}; for(size_t i=0;i<{count};i++) PUT({elem},&r,i*sizeof({elem}),{mask}({value})); r; }})")
+                format!(
+                    "({{ {v} r={{0}}; for(size_t i=0;i<{count};i++) PUT({elem},&r,i*sizeof({elem}),{mask}({value})); r; }})"
+                )
             }
             other => panic!("unsupported vector operation {other:?}"),
         }
