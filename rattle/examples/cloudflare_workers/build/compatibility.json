@@ -192,8 +192,8 @@
   {
     "program": "programs/allowing/library",
     "bytes": 254119,
-    "result": "host",
-    "detail": "close, fstat, openat"
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/allowing/listed",
@@ -233,8 +233,8 @@
   {
     "program": "programs/allowing/system",
     "bytes": 259732,
-    "result": "host",
-    "detail": "close, connect, nanosleep, sendto, socket"
+    "result": "match",
+    "detail": "Linux 42, Wasm 42 · 0 B stdout"
   },
   {
     "program": "programs/asm_identity",
@@ -341,14 +341,14 @@
   {
     "program": "programs/cp/named",
     "bytes": 199584,
-    "result": "host",
-    "detail": "close, openat"
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
   {
     "program": "programs/cp",
     "bytes": 180397,
     "result": "match",
-    "detail": "Linux 0, Wasm 0 · 8193 B file bytes"
+    "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
   {
     "program": "programs/dekker",
@@ -698,20 +698,20 @@
   {
     "program": "programs/reopen",
     "bytes": 173179,
-    "result": "host",
-    "detail": "close, openat"
+    "result": "runtime",
+    "detail": "Linux 0, Wasm trap"
   },
   {
     "program": "programs/replace/durable",
     "bytes": 179556,
-    "result": "host",
-    "detail": "clock_gettime, close, fsync, ftruncate, openat, renameat2"
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 4096 B out"
   },
   {
     "program": "programs/replace",
     "bytes": 174017,
-    "result": "host",
-    "detail": "close, openat, renameat2, unlinkat"
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 1 B out"
   },
   {
     "program": "programs/reports/never",
@@ -728,8 +728,8 @@
   {
     "program": "programs/save",
     "bytes": 172145,
-    "result": "host",
-    "detail": "close, openat"
+    "result": "match",
+    "detail": "Linux 0, Wasm 0 · 8193 B out"
   },
   {
     "program": "programs/separate/c",

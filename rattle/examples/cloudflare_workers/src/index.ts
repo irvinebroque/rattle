@@ -10,7 +10,7 @@ import rust from "../build/rust.wasm";
 import stdio from "../build/stdio.wasm";
 import cp from "../build/cp.wasm";
 import frames from "../build/frames.wasm";
-import { copy } from "./files";
+import { copy, replace } from "./files";
 import { frameOrigin } from "./origin";
 import { checkHost } from "./checks";
 import { firstLine } from "./duplex";
@@ -145,7 +145,8 @@ export default {
     const route = /^\/api\/(cat|head|scene|inflate|adler32)(?:\/(js|rust|rattle|emscripten|rattle-emscripten))?$/.exec(path);
     const proxy = path === "/api/proxy";
     const live = proxy ? "inflate" : /^\/api\/stream\/(cat|head|inflate)$/.exec(path)?.[1];
-    if (path !== "/" && path !== "/api/cp" && !live && (!route || (route[2] && route[1] !== "adler32"))) {
+    const replacing = path === "/api/replace/durable";
+    if (path !== "/" && path !== "/api/cp" && !replacing && !live && (!route || (route[2] && route[1] !== "adler32"))) {
       if (entry)
         return new Response("Use GET to read this resource.\n", {
           status: 405,
@@ -191,12 +192,16 @@ export default {
           `Input exceeds ${limit.toLocaleString("en-US")} bytes. Send a smaller body.\n`,
           { status: 413 },
         );
-      if (path === "/api/cp") {
-        const result = copy(cp, input);
-        if (result.status || !result.truncated) throw new Error(`cp exited ${result.status} after ${result.calls.join(", ")}.`);
-        return new Response(result.output, { headers: {
+      if (path === "/api/cp" || replacing) {
+        const fault = replacing && url.searchParams.get("fault") === "sync";
+        const result = replacing ? await replace(input, fault) : await copy(cp, input);
+        if (result.status !== Number(fault) || !result.truncated || (fault && result.calls.includes("renameat2")))
+          throw new Error(`${path} exited ${result.status} after ${result.calls.join(", ")}.`);
+        return new Response(result.files.out, { headers: {
           "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff", "X-Rattle-Program": "cp", "X-Rattle-IO": "node:fs",
+          "X-Content-Type-Options": "nosniff", "X-Rattle-Program": replacing ? "replace/durable" : "cp",
+          "X-Rattle-IO": "Emscripten NODEFS", "X-Rattle-Exit": String(result.status),
+          "X-Rattle-Calls": result.calls.join(","),
         } });
       }
       return execute(name, route?.[2] ?? "rattle", input, name === "scene" && url.searchParams.get("format") === "png");
@@ -212,7 +217,7 @@ export default {
       if (error instanceof StreamLimit) return new Response(`${error.message} Send a shorter stream.\n`, { status: 413 });
       if (error instanceof OutputLimit)
         return new Response("Output exceeds 65,536 bytes. Compress a smaller payload.\n", { status: 413 });
-      console.error({ program: live ?? (path === "/api/cp" ? "cp" : name), error: error instanceof Error ? error.message : "Unknown failure" });
+      console.error({ program: live ?? (replacing ? "replace/durable" : path === "/api/cp" ? "cp" : name), error: error instanceof Error ? error.message : String(error) });
       return new Response("The program failed. Retry with a smaller input or report the CF-Ray ID.\n", {
         status: 500,
       });

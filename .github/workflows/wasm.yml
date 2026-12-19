@@ -17,6 +17,8 @@ jobs:
           persist-credentials: false
       - name: Compare checked upstream programs with x86-64 Linux
         run: bin/rattle matrix
+      - name: Check that the dashboard reports this run
+        run: git diff --exit-code -- rattle/examples/cloudflare_workers/build/compatibility.json
       - name: Publish the compatibility summary
         run: |
           node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
@@ -54,7 +56,7 @@ jobs:
           ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
           path: emsdk
           persist-credentials: false
-      - name: Rebuild Rust and Emscripten libc
+      - name: Rebuild the Emscripten platform and Rust libc adapter
         env:
           RUSTUP_TOOLCHAIN: 1.99.1
         run: |

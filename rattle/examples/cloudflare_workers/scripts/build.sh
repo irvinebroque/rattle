@@ -26,8 +26,9 @@ if [[ -f $stage/bad/fused.wasm ]] || ! grep -q 'rounds MulAdd twice' "$stage/fus
   exit 1
 fi
 echo 'Rejected the double-rounding counterexample before publishing Wasm.'
-../../../bin/rattle build --target wasm32 --native --out-dir "$stage/out" \
-  "$stage/adler32" ../../tests/programs/cat ../../tests/programs/head ../../tests/programs/cp "$stage/inflate" programs/scene.rt
+../../../bin/rattle build --target wasm32-unknown-emscripten --native --out-dir "$stage/out" \
+  "$stage/adler32" ../../tests/programs/cat ../../tests/programs/head ../../tests/programs/cp "$stage/inflate" programs/scene.rt \
+  ../../tests/programs/replace/durable
 ../../../bin/rattle build --target wasm32 --native --memory-mib 16 --out-dir "$stage/out" "$stage/frames"
 bash scripts/container.sh "$stage" -c 'node /project/scripts/compare.mjs'
 bash scripts/container.sh "$stage" -c 'node /project/scripts/conformance.mjs'

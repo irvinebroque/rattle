@@ -1,8 +1,8 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Break a proof](https://rattle-wasm-echo.roundtrip.workers.dev/#proof) · [Compare runtimes](https://rattle-wasm-echo.roundtrip.workers.dev/#benchmarks) · [Build checks](../../../.github/workflows/wasm.yml)
+[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Fail a file sync](https://rattle-wasm-echo.roundtrip.workers.dev/#durable) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
 
-Run seven precompiled Rattle programs on one Worker. The playground sends input bytes, never source code. Each request gets fresh Wasm memory and I/O state. The same unmodified `cat`, `head` and `cp` sources, contracts and proofs run through the native and Wasm builds.
+Run eight precompiled Rattle programs on one Worker. The playground sends input bytes, never source code. Each request gets fresh Wasm memory and I/O state. The native and Wasm builds use the same `cat`, `head`, `cp` and `replace/durable` sources, contracts and proofs.
 
 ```sh
 curl -sS --data-binary Wikipedia https://rattle-wasm-echo.roundtrip.workers.dev/api/adler32 | od -An -tx1
@@ -17,6 +17,7 @@ From the repository root, use the fork’s [build driver](../../../bin/rattle). 
 export PATH="$PWD/bin:$PATH"
 rattle build --target wasm32 --out-dir dist rattle/tests/programs/head
 rattle build --target wasm32 --out-dir dist rattle/examples/cloudflare_workers/programs/scene.rt
+rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/tests/programs/replace/durable
 ```
 
 Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.
@@ -35,6 +36,42 @@ console.log(new TextDecoder().decode(result.output)); // first
 
 Use Bash, curl, shasum, zstd, tar and Docker with Linux amd64 and AVX2 support. Give Docker at least 6 GiB of memory and allow 6 GiB of free disk space. The first build downloads about 882 MiB into `.tools/`. On Apple Silicon, you can use Colima with Rosetta: `colima start --memory 8 --cpus 4 --vz-rosetta` and `export DOCKER_CONTEXT=colima`.
 
+## Use the Emscripten runtime
+
+`wasm32-unknown-emscripten` packages the same checked-MIR guest with `platform.mjs` and `platform.wasm`. It selects a runtime, not a different MIR layout or a new LLVM backend. You need Node 24 or later to package it. You only need `emcc` to rebuild the runtime.
+
+With `nodejs_compat` and JSPI, a Worker can import both modules directly:
+
+```js
+import durable from './dist/durable.wasm';
+import platform from './dist/platform.wasm';
+import { bindPlatform } from './dist/platform.mjs';
+
+const { runFiles } = bindPlatform(platform);
+export default {
+  async fetch() {
+    const files = { out: new TextEncoder().encode('previous contents') };
+    const result = await runFiles(durable, { files });
+    return Response.json({ exit: result.status, calls: result.calls, bytes: result.files.out.length });
+  },
+};
+```
+
+The [ABI adapter](programs/platform.c) translates 64-bit Linux arguments, buffers, `stat`, clock values and errors between two Wasm memories. Emscripten’s libc and generated runtime handle descriptors, streams, open modes, truncation and rename. The [binding](programs/bind.mjs) mounts a fresh `node:fs` directory through NODEFS. It grants traversal only on that virtual mount because Workers reports mode `0666` for the directory. It also connects NODEFS’s optional sync operation to `fsyncSync`. Neither change patches the SDK or Workers.
+
+Pass flat filenames and byte arrays in `files`. You can also pass `stdin`, `args` and `variables`. Each run returns `status`, `output`, `stderr`, final `files` and up to 64 call names. The runtime rejects missing imports, denies guest paths outside the mount and disables TCP connections by default. It does not implement arbitrary Linux programs or threads.
+
+### See what the proof protects
+
+Open [Replace file](https://rattle-wasm-echo.roundtrip.workers.dev/#durable) and toggle **Fail fsync**. The Worker runs the [original program](../../tests/programs/replace/durable/src/main.rt) in both cases:
+
+```text
+exit 0   openat → clock_gettime → ftruncate → fsync → close → renameat2   out = 4,096 zeros
+exit 1   openat → clock_gettime → ftruncate → fsync → close               out = original bytes
+```
+
+`?fault=sync` injects `EIO` at the sync boundary. Both requests return HTTP 200 with the final `out` bytes, `X-Rattle-Exit` and `X-Rattle-Calls`. The [proof](../../tests/programs/replace/durable/specs/Lib.antt) constrains the operations before rename. It doesn’t guarantee crash recovery: the program never syncs the directory. Worker `/tmp` is temporary, and the runtime removes each directory after the run.
+
 ## Programs and HTTP contract
 
 POST raw bytes to a program to receive raw bytes. `POST /` remains an alias for `/api/cat`. `GET /` serves the UI. `GET /api/build` returns source, hashes, proof diagnostics and the benchmark record.
@@ -47,6 +84,7 @@ POST raw bytes to a program to receive raw bytes. `POST /` remains an alias for 
 | [`/api/inflate`](../zlib/format/src/zlib.rt) | ≤256 bytes of zlib → ≤64 KiB | The reference decoder matches its mathematical twin | 36 |
 | [`/api/scene`](programs/scene.rt) | Zero or one byte for the light → 160 × 100 RGB or 1280 × 800 PNG with `?format=png` | Rust-dialect safety checks, not image correctness | 4 |
 | [`/api/cp`](../../tests/programs/cp/src/main.rt) | ≤64 KiB → contents of the copy | File identity, truncation and copy history | 4 |
+| [`/api/replace/durable`](../../tests/programs/replace/durable/src/main.rt) | ≤64 KiB original → 4,096 zero bytes, or the original on sync failure | Successful resize and sync, then close before rename | 3 |
 | [`/api/stream/inflate`](programs/frames.rt) | ≤16 framed zlib members → ≤1 MiB | Accepted member contents, per-frame limit and aggregate loop invariant | 8 |
 
 The [adapter preparation step](scripts/prepare.mjs) reuses the zlib example’s code, specs, invariants and proofs with crate names adjusted. The original checksum and whole-file examples have no functional proof of their stdin/stdout adapters. The [renderer](programs/scene.rt) traces primary, shadow and reflection rays on one thread. It does not port the [upstream multi-threaded renderer](../ray_tracer/README.md) or its rendering-equation proof.
@@ -74,7 +112,7 @@ curl -sS "$origin/api/proxy"
 
 - `/api/stream/head` reads up to 64 KiB and can finish after the first newline without waiting for EOF. The program may read ahead within a buffer.
 - `/api/stream/cat` echoes up to 8 MiB on the public route. `npm run stress` tests 1 GiB **locally**, checking every output byte and producer lead. It does not upload a gigabyte to Workers.
-- `/api/cp` gives the guest only `in` and `out` via [node:fs](src/files.ts). They have distinct, stable identities inside a private two-file namespace. The alias test maps both names to one file. The host only fills the Linux `stat` fields this program needs and removes both files after execution.
+- `/api/cp` uses Emscripten NODEFS. The alias test points both names at one file and checks that the program refuses to truncate it.
 
 ### Get the first line before EOF
 
@@ -114,9 +152,11 @@ To rerun just one fixture without overwriting the full snapshot, use `npm run ma
 
 [The runner](scripts/matrix.mjs) discovers `src/main.rt` and `src/main.rs` under `tests/first_programs` and `tests/programs`, including nested programs. It does not enumerate every Bazel variant. It records exclusions, checker/export failures, unsupported lowerings, missing imports, traps, differences and matches separately. A match compares the exit status and output for one fixture in Linux and Node; it does not mean the program runs on Workers. A deliberate panic also counts as a runtime stop, never a match. Use native x86-64 Linux for comparable signal behavior.
 
-The buffered host handles `readv` and `writev` using the guest’s 64-bit Linux buffer layout. CI checks the [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) fixture, including its empty buffers, and supplies the upstream arguments and environment for `inputs/echo` and `inputs/variable`.
+Every compiled fixture runs through Emscripten. The runner compares status, stdout, stderr, filenames and file bytes against Linux, starting from separate copies of the same inputs. It supplies filenames for `cp/named`, nonempty stdin for `save`, and a longer existing `out` for replacement. It also checks [vectored `cat`](../../tests/programs/cat/vectored/src/main.rt) with empty buffers and the original argument and environment fixtures.
 
-`POST /api/conformance` runs seven independent host checks in the Worker. [Native comparisons](scripts/conformance.mjs) cover an open pipe, hard-linked files, missing input, truncation and eight frame sequences. [Stream tests](test/streams.test.mjs) cover short writes, interruption, cancellation, pending reads, memory limits and the exact import list of every published Rattle module.
+`allowing/system` normally exits 42 without using a socket. A [second check](scripts/socket.mjs) sets its argument and environment, maps its fixed `127.0.0.1:7` destination to a private listener inside the offline Linux container, and checks the actual `hello` bytes. Emscripten uses `-sNODERAWSOCKETS` for `node:net` and JSPI to wait for the connection and sleep. No HTTP endpoint accepts a destination. `reopen` still traps at thread creation.
+
+`POST /api/conformance` runs nine checks in the Worker, including sync success and failure. [Native comparisons](scripts/conformance.mjs) cover an open pipe, hard-linked files, missing input, truncation, replacement, exclusive creation and eight frame sequences. [Stream tests](test/streams.test.mjs) cover short writes, interruption, cancellation, pending reads, memory limits and the exact import list of every published Rattle module.
 
 ## Reproduce the proof and build
 
@@ -133,8 +173,8 @@ npm run dev -- --host 127.0.0.1 --port 8787 --strictPort
 For a complete rebuild install Rust 1.99.1 with `wasm32-unknown-unknown` and `wasm32-unknown-emscripten`, Emscripten 7.0.5 on `PATH`, and the Rattle build prerequisites above. Then run:
 
 ```sh
-RUSTUP_TOOLCHAIN=1.99.1 npm run wasm
 RUSTUP_TOOLCHAIN=1.99.1 npm run emscripten
+RUSTUP_TOOLCHAIN=1.99.1 npm run wasm
 npm run abi
 git diff --exit-code -- build
 npm test

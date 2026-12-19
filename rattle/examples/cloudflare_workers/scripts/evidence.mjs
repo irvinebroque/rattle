@@ -11,7 +11,7 @@ if (!diagnostics[0]?.includes("Writes 0") || !diagnostics[1]?.includes("Writes 1
   throw new Error("The checker diagnostic changed. Inspect the rejected build before updating evidence.");
 }
 const programs = {};
-for (const name of ["cat", "head", "adler32", "inflate", "scene", "cp", "frames"]) {
+for (const name of ["cat", "head", "adler32", "inflate", "scene", "cp", "frames", "durable"]) {
   const read = (extension) => readFileSync(`${dir}/out/${name}.${extension}`);
   const digest = (data) => createHash("sha256").update(data).digest("hex");
   const wasm = read("wasm");

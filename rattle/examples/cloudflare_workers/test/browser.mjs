@@ -77,6 +77,13 @@ try {
     const download = page.waitForEvent("download");
     await page.locator("#save").click();
     assert.match((await download).suggestedFilename(), /^rattle-\d+\.png$/);
+    await page.locator('.tabs a[href="#durable"]').click();
+    await page.locator("#output").filter({ hasText: "fsync → close → renameat2" }).waitFor();
+    await page.locator("#input").fill("keep these bytes");
+    await page.locator("#fail-sync").check();
+    await page.locator("#output").filter({ hasText: "keep these bytes" }).waitFor();
+    assert.doesNotMatch(await page.locator("#output").textContent(), /renameat2/);
+    await checkWidth();
     for (const [name, result] of [
       ["adler32", "0x11e60398"],
       ["inflate", "Rattle on Workers. ".repeat(8)],
@@ -105,7 +112,7 @@ try {
     await checkWidth();
     await page.locator("#suite").click();
     await page.locator("#check-host").click();
-    await page.getByText("7 checks passed", { exact: false }).waitFor();
+    await page.getByText("9 checks passed", { exact: false }).waitFor();
     await page.locator("#program-list tr").first().waitFor();
     assert.ok(await page.locator(".report .scroll").evaluate((panel) => panel.scrollWidth <= panel.clientWidth));
     await page.locator("#find").fill("programs/head");

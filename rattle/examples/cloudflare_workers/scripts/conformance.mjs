@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { linkSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { linkSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { copy } from "../src/files.ts";
+import { bindPlatform } from "/out/platform.mjs";
 import { stream } from "../src/streams.ts";
 import { run } from "../src/runtime.ts";
 
 const load = (name) => new WebAssembly.Module(readFileSync(`/out/${name}.wasm`));
+const { copy, runFiles } = bindPlatform(load("platform"));
 const cp = load("cp");
 const frames = load("frames");
 for (const mode of ["create", "truncate", "alias", "missing"]) {
@@ -18,13 +19,26 @@ for (const mode of ["create", "truncate", "alias", "missing"]) {
   if (existing) writeFileSync(`${cwd}/out`, existing);
   if (mode === "alias") linkSync(`${cwd}/in`, `${cwd}/out`);
   const native = spawnSync("/out/cp.native", [], { cwd, timeout: 5000 });
-  const wasm = copy(cp, input, { existing, alias: mode === "alias", chunk: 73 });
+  const wasm = await copy(cp, input, { existing, alias: mode === "alias", chunk: 73 });
   assert.equal(native.status, Number(["alias", "missing"].includes(mode)), mode);
   assert.equal(wasm.status, native.status, mode);
   if (input) assert.ok(readFileSync(`${cwd}/out`).equals(wasm.output), mode);
   assert.equal(wasm.truncated, !native.status, mode);
 }
 console.log("cp: create, truncate, hard link and missing input agree with Linux");
+
+const durable = load("durable");
+for (const files of [{}, { out: Buffer.alloc(9001, 42) }, { new: Buffer.from("busy"), out: Buffer.from("old") }]) {
+  const cwd = mkdtempSync("/tmp/durable-");
+  for (const [name, bytes] of Object.entries(files)) writeFileSync(`${cwd}/${name}`, bytes);
+  const native = spawnSync("/out/durable.native", [], { cwd, timeout: 5000 });
+  const wasm = await runFiles(durable, { files });
+  assert.equal(native.status, Number("new" in files));
+  assert.equal(wasm.status, native.status);
+  assert.deepEqual(Object.keys(wasm.files).sort(), readdirSync(cwd).sort());
+  for (const [name, bytes] of Object.entries(wasm.files)) assert.ok(readFileSync(`${cwd}/${name}`).equals(bytes));
+}
+console.log("replace/durable: create, replace and exclusive-create failure agree with Linux");
 
 const first = spawn("/out/head.native", [], { timeout: 5000 });
 const exit = once(first, "exit");

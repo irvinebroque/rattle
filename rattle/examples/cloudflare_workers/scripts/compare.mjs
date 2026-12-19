@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { deflateSync } from "node:zlib";
 import { run } from "../src/runtime.ts";
+import { runFiles } from "./platform.mjs";
 
 const payloads = [0, 1, 2, 63, 4095, 4096, 4097, 8192, 32767, 65535, 65536].map((length) =>
   Buffer.from(Array.from({ length }, (_, index) => (index * 161 + (index >> 7)) & 255)),
@@ -35,6 +36,10 @@ for (const [name, inputs] of Object.entries(cases)) {
     const wasm = run(module, input, capacity);
     assert.equal(wasm.status, native.status, label);
     assert.ok(native.stdout.equals(wasm.output), `${label}: native and Wasm stdout differ`);
+    const platform = await runFiles(module, { stdin: input });
+    assert.equal(platform.status, native.status, label);
+    assert.ok(native.stdout.equals(platform.output), `${label}: native and Emscripten stdout differ`);
+    assert.ok(native.stderr.equals(platform.stderr), `${label}: native and Emscripten stderr differ`);
     if (name === "inflate" && !native.status)
       assert.ok(native.stdout.equals(payloads[index % payloads.length]));
     if (name === "scene") assert.equal(native.stdout.length, capacity);

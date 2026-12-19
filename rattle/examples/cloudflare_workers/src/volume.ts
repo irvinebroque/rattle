@@ -9,10 +9,10 @@ async function packet(text: string) {
 }
 
 export class RattleVolume extends DurableObject {
-  private store(input: Uint8Array) {
+  private async store(input: Uint8Array) {
     if (input.length > 65536) throw new Error("The fixture exceeds the 64 KiB volume limit.");
     const files = this.ctx.storage.kv;
-    const result = copy(cp, input, { existing: files.get<Uint8Array>("out") });
+    const result = await copy(cp, input, { existing: files.get<Uint8Array>("out") });
     if (result.status || !result.output) throw new Error("cp failed. Keeping the previous file.");
     this.ctx.storage.transactionSync(() => {
       files.put("in", input);

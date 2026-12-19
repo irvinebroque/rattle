@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > **This fork of [Anthropic’s Rattle](https://github.com/anthropics/rattle) adds experimental support for targeting WebAssembly (Wasm).**
-> [Try seven programs on Cloudflare Workers](https://rattle-wasm-echo.roundtrip.workers.dev/), [check upstream compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), or [build your own](rattle/examples/cloudflare_workers/README.md) with `bin/rattle build --target wasm32`.
+> [Try eight programs on Cloudflare Workers](https://rattle-wasm-echo.roundtrip.workers.dev/), [check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), or [build your own](rattle/examples/cloudflare_workers/README.md) with `bin/rattle build --target wasm32` or `--target wasm32-unknown-emscripten`.
 > The build passes the exact intermediate representation (MIR) from `rattle verdict --mir` to the [rattle-wasm backend](https://github.com/mikamika06/rattle-wasm/tree/fda055a59168e31fc217a5ccb04dc79df0d388e4).
 > Rattle checks contracts at the MIR level; [tests compare native and Wasm results](rattle/examples/cloudflare_workers/scripts/compare.mjs), but no proof covers the translation or the Worker.
 

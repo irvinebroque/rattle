@@ -25,16 +25,18 @@ test("the dashboard covers every upstream entry point and serves the current sna
   );
   assert.deepEqual(rows.map((row) => row.program).sort(), expected.sort());
   assert.deepEqual(rows, JSON.parse(readFileSync("build/compatibility.json", "utf8")));
-  for (const name of ["head", "cat", "cat/vectored", "cp", "inputs/echo", "inputs/variable"]) {
+  for (const name of ["head", "cat", "cat/vectored", "cp", "inputs/echo", "inputs/variable", "cp/named", "allowing/library", "allowing/system", "replace", "replace/durable", "save"]) {
     assert.equal(rows.find((row) => row.program === `programs/${name}`).result, "match", name);
   }
 });
 
-test("the Worker satisfies all seven I/O checks", async () => {
+test("the Worker satisfies the stream and filesystem contracts", async () => {
   const response = await send({ method: "POST" }, "/api/conformance");
   const report = await response.json();
   assert.equal(report.ok, true, JSON.stringify(report));
-  assert.equal(Object.keys(report.checks).length, 7);
+  assert.equal(Object.keys(report.checks).length, 9);
+  assert.equal(report.checks.syncBeforeRename, true);
+  assert.equal(report.checks.failedSync, true);
 });
 
 test("head returns binary bytes on an open socket before EOF, and honors explicit EOF and limits", { timeout: 15000 }, async () => {
@@ -142,7 +144,7 @@ test("serves the lab, but requires POST for each program", async () => {
 
 test("reports the exact build artifacts and the failed obligation", async () => {
   const { programs, diagnostics } = await (await send({}, "/api/build")).json();
-  assert.deepEqual(Object.keys(programs), ["cat", "head", "adler32", "inflate", "scene", "cp", "frames"]);
+  assert.deepEqual(Object.keys(programs), ["cat", "head", "adler32", "inflate", "scene", "cp", "frames", "durable"]);
   for (const [name, entry] of Object.entries(programs)) {
     const bytes = readFileSync(`build/${name}.wasm`);
     assert.equal(bytes.length, entry.bytes);
@@ -186,6 +188,19 @@ test("streaming cat and head handle payloads larger than the buffered API", asyn
   assert.equal((await call("stream/cat", "")).length, 0);
   await call("stream/head", Buffer.alloc(65537), 413);
   assert.equal((await send({}, "/api/stream/cat")).status, 405);
+});
+
+test("the Worker isolates replacements and preserves out when fsync fails", async () => {
+  await Promise.all([0, 1, 4096, 65536].flatMap((length) => [false, true].map(async (fault) => {
+    const body = Buffer.alloc(length, 0xac);
+    const response = await send({ method: "POST", body }, `/api/replace/durable${fault ? "?fault=sync" : ""}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Rattle-Exit"), fault ? "1" : "0");
+    assert.equal(response.headers.get("X-Rattle-IO"), "Emscripten NODEFS");
+    assert.equal(response.headers.get("X-Rattle-Calls"), `openat,clock_gettime,ftruncate,fsync,close${fault ? "" : ",renameat2"}`);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), fault ? body : Buffer.alloc(4096));
+  })));
+  await call("replace/durable", Buffer.alloc(65537), 413);
 });
 
 test("cp isolates requests and copies across multiple file reads", async () => {

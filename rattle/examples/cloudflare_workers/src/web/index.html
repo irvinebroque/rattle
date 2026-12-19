@@ -60,6 +60,7 @@
             ><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-1h7" /></svg>Echo</a
           >
           <a href="#cp"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h12v2"/></svg>Copy file</a>
+          <a href="#durable"><svg viewBox="0 0 24 24"><path d="M4 7h15l-4-4m5 14H5l4 4M4 7v5m16 5v-5"/></svg>Replace file</a>
           <a href="#frames"><svg viewBox="0 0 24 24"><path d="M2 7h17l-4-4m7 14H5l4 4M2 12h20"/></svg>Stream zlib</a>
         </div>
         <div class="workbench">
@@ -96,7 +97,11 @@
               ></canvas>
             </div>
             <div id="console" hidden>
-              <label for="input">Input</label><textarea id="input" spellcheck="false"></textarea>
+              <div class="result-line">
+                <label for="input" id="input-label">Input</label>
+                <label id="fault" hidden><input type="checkbox" id="fail-sync"> Fail fsync</label>
+              </div>
+              <textarea id="input" spellcheck="false"></textarea>
               <div class="result-line">
                 <label for="output">Output</label><button id="copy">Copy</button>
               </div>
@@ -179,19 +184,19 @@
         </div>
         <h2>Compatibility &amp; build hashes</h2>
         <p>
-          Seven single-crate programs. Expand a row to inspect SHA-256 digests. The test suite compares
+          Eight single-crate programs. Expand a row to inspect SHA-256 digests. The test suite compares
           native Linux and Wasm output bytes and exit codes.
         </p>
         <div id="matrix"></div>
         <p>
-          JSPI connects stdin and stdout to Web Streams. The copy example only opens two private files.
+          JSPI connects stdin and stdout to Web Streams. Emscripten mounts a private directory for each file example.
           The renderer uses one thread. The Worker never compiles uploaded source.
         </p>
       </section>
       <section id="compatibility" hidden>
         <div class="intro">
           <div><h1>Upstream compatibility<span>.</span></h1>
-            <p>Unmodified programs from Anthropic’s two example suites. Compare native Linux with Wasm in Node.</p>
+            <p>Unmodified programs from Anthropic’s two example suites. Compare native Linux with Rattle on Emscripten in Node.</p>
           </div>
           <a class="outline" href="/api/compatibility">View JSON ↗</a>
         </div>
@@ -202,7 +207,7 @@
           </div>
           <div id="totals"></div>
           <div id="distribution" aria-hidden="true"></div>
-          <p>A match means the exit status and output agreed for the fixture. It doesn’t prove the backend correct or test that program on Workers.</p>
+          <p>A match means Linux and Wasm agreed on the exit status, stdout, stderr and final files for one fixture. The host checks run separately on Workers.</p>
           <div class="filters">
             <input id="find" type="search" placeholder="Find a program…" aria-label="Find a program" />
             <select id="outcome" aria-label="Filter by result"></select>

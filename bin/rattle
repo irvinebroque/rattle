@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 usage() {
-  echo 'Usage: rattle build --target wasm32 [--native] [--memory-mib N] [--out-dir DIR] CRATE_OR_FILE ...'
+  echo 'Usage: rattle build --target wasm32|wasm32-unknown-emscripten [--native] [--memory-mib N] [--out-dir DIR] CRATE_OR_FILE ...'
+  echo 'The Emscripten target packages the checked Wasm guest with platform.mjs and platform.wasm.'
   echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
   echo 'Use rattle matrix to compare the upstream program suites with Linux.'
   echo 'Use rattle matrix --out-dir DIR SUITE/PROGRAM ... for a separate compatibility-probe.json.'
 }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 matrix=0
+runtime=${3:-}
 if [[ ${1:-} == matrix ]]; then matrix=1; shift
-elif [[ ${1:-} == build && ${2:-} == --target && ${3:-} == wasm32 ]]; then shift 3
+elif [[ ${1:-} == build && ${2:-} == --target && ( $runtime == wasm32 || $runtime == wasm32-unknown-emscripten ) ]]; then shift 3
 else usage >&2; exit 2; fi
 native=0
 memory=0
@@ -49,6 +51,10 @@ for input in "$@"; do
     exit 2
   fi
   if [[ -d $input ]]; then name=$(basename "$(cd "$input" && pwd)" | tr - _); fi
+  if [[ $runtime == wasm32-unknown-emscripten && $name == platform ]]; then
+    echo 'The runtime uses platform.wasm. Choose another crate name.' >&2
+    exit 2
+  fi
   if [[ ! $name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ || -d $stage/crates/$name ]]; then
     echo "Invalid or repeated crate name: $name. Use distinct Rattle identifiers." >&2
     exit 2
@@ -99,6 +105,10 @@ if [[ $matrix == 1 ]]; then
   exit 0
 fi
 bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"
+if [[ $runtime == wasm32-unknown-emscripten ]]; then
+  node scripts/package.mjs "$stage/out" "${names[@]}"
+  if [[ $out != "$worker/build" ]]; then cp build/platform.{mjs,wasm} "$out/"; fi
+fi
 for name in "${names[@]}"; do
   mv "$stage/out/$name.mir" "$stage/out/$name.wasm" "$out/"
   if [[ $native == 1 ]]; then mv "$stage/out/$name.native" "$out/"; fi

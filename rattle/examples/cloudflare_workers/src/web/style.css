@@ -477,6 +477,15 @@ textarea,
 #output {
   background: #f6f7f3;
 }
+#fault {
+  cursor: pointer;
+  color: var(--sub);
+}
+#fail-sync {
+  margin: 0 3px 0 0;
+  vertical-align: middle;
+  accent-color: #ed5721;
+}
 #copy {
   font: 12px var(--mono);
   color: var(--sub);

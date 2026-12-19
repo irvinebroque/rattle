@@ -1,4 +1,4 @@
-import { copy } from "./files";
+import { copy, replace } from "./files";
 import { ProgramExit, stream } from "./streams";
 
 export async function checkHost(cat: WebAssembly.Module, head: WebAssembly.Module, cp: WebAssembly.Module) {
@@ -26,8 +26,11 @@ export async function checkHost(cat: WebAssembly.Module, head: WebAssembly.Modul
   const stats = await echo.done;
   const interrupted = stream(cat, new Response("never delivered").body, { limit, interruptRead: 1 });
   const failed = await interrupted.ready.then(() => false, (error) => error instanceof ProgramExit && error.status === 1);
-  const alias = copy(cp, encode("same"), { alias: true });
-  const target = copy(cp, encode("abc"), { existing: encode("too long") });
+  const alias = await copy(cp, encode("same"), { alias: true });
+  const target = await copy(cp, encode("abc"), { existing: encode("too long") });
+  const original = encode("previous contents");
+  const success = await replace(original);
+  const failure = await replace(original, true);
   const checks = {
     earlyReturn: line === "one\n" && canceled,
     partialWrites: text === "abcde" && stats.writes === 3 && stats.read === stats.written,
@@ -35,7 +38,12 @@ export async function checkHost(cat: WebAssembly.Module, head: WebAssembly.Modul
     interruptedRead: failed,
     sameFile: alias.status === 1 && !alias.truncated && new TextDecoder().decode(alias.output!) === "same",
     truncation: target.status === 0 && target.truncated && new TextDecoder().decode(target.output!) === "abc",
-    missingFile: copy(cp, null).status === 1,
+    missingFile: (await copy(cp, null)).status === 1,
+    syncBeforeRename: success.status === 0 && success.files.out.length === 4096 && !success.files.new &&
+      success.files.out.every((byte: number) => byte === 0) &&
+      success.calls.join() === "openat,clock_gettime,ftruncate,fsync,close,renameat2",
+    failedSync: failure.status === 1 && !failure.calls.includes("renameat2") &&
+      new TextDecoder().decode(failure.files.out) === "previous contents",
   };
   return { checks, trace, ok: Object.values(checks).every(Boolean) };
 }

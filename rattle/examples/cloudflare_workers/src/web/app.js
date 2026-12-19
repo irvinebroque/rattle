@@ -60,8 +60,15 @@ const examples = {
     title: "Copy file", file: "tests/programs/cp/src/main.rt", start: "fn copy_all",
     sample: "Copy these bytes into a new file.\n",
     hint: "The Worker creates private files named in and out. Rattle copies one to the other, then the Worker removes both.",
-    coverage: "The upstream program checks file identity before truncation and handles partial writes. The host maps two logical files to node:fs. The proofs don’t cover that mapping.",
+    coverage: "The program checks file identity before truncation and handles partial writes. Emscripten’s NODEFS implements file operations through node:fs. The proofs don’t cover that mapping.",
     command: `printf 'Copy me' | curl -sS --data-binary @- $URL`,
+  },
+  durable: {
+    title: "Replace file", file: "tests/programs/replace/durable/src/main.rt", start: "fn replace",
+    endpoint: "replace/durable", sample: "Keep this text if the sync fails.",
+    hint: "Check Fail fsync to simulate a disk error. Each run starts with a fresh file in the Worker’s temporary directory.",
+    coverage: "Rattle checks that the program resizes, syncs and closes new before it renames new to out. Linux and Wasm use the same source and proofs. The proof doesn’t cover Emscripten, and the Worker deletes the files after each run.",
+    command: `printf 'original' | curl -sS -D - -o /dev/null --data-binary @- $URL`,
   },
   frames: {
     title: "Stream zlib", file: "examples/cloudflare_workers/programs/frames.rt", start: "fn bounded",
@@ -124,6 +131,8 @@ async function post(name, body, signal) {
     ms: Math.round(performance.now() - start),
     writes: response.headers.get("X-Rattle-Writes"),
     io: response.headers.get("X-Rattle-IO"),
+    calls: response.headers.get("X-Rattle-Calls"),
+    exit: response.headers.get("X-Rattle-Exit"),
   };
 }
 
@@ -184,14 +193,23 @@ async function run() {
       }
       body = new Uint8Array(await new Blob(parts).arrayBuffer());
     }
-    const { bytes, ms, writes, io } = name === "head"
-      ? await firstLine(body, signal) : await post(examples[name].endpoint ?? name, body, signal);
+    const fault = name === "durable" && byId("fail-sync").checked;
+    const endpoint = (examples[name].endpoint ?? name) + (fault ? "?fault=sync" : "");
+    const { bytes, ms, writes, io, calls, exit } = name === "head"
+      ? await firstLine(body, signal) : await post(endpoint, body, signal);
     if (signal.aborted) return;
     if (name === "scene") {
       const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
       if (!signal.aborted) scene.paint(image);
       image.close();
       if (signal.aborted) return;
+    } else if (name === "durable") {
+      const intact = bytes.length === body.length && bytes.every((byte, index) => byte === body[index]);
+      const zeros = bytes.length === 4096 && bytes.every((byte) => byte === 0);
+      if (fault ? !intact || exit !== "1" : !zeros || exit !== "0") throw new Error("Unexpected file contents. Run again to check the trace.");
+      const summary = fault ? `Sync failed. Original file intact:\n${decoder.decode(bytes)}` : "Replaced out with 4,096 zero bytes.";
+      byId("output").textContent = `${summary}\n\n${calls.split(",").join(" → ")}`;
+      byId("dimensions").textContent = `Exit ${exit} · ${formatBytes(body.length)} → ${formatBytes(bytes.length)}`;
     } else {
       byId("output").textContent = name === "adler32" ? "0x" + hex(bytes) : decoder.decode(bytes);
       byId("dimensions").textContent = `${formatBytes(body.length)} in → ${formatBytes(bytes.length)} out`;
@@ -244,6 +262,9 @@ function route() {
   byId("picture").hidden = byId("sun").hidden = byId("tools").hidden = !image;
   byId("console").hidden = byId("hint").hidden = byId("run").hidden = image;
   byId("input").value = program.sample || "";
+  byId("input-label").textContent = selected === "durable" ? "Original file · out" : "Input";
+  byId("fault").hidden = selected !== "durable";
+  byId("fail-sync").checked = false;
   byId("file").textContent = program.file.split("/").slice(-2).join("/");
   byId("view").href = repo + program.file;
   byId("size").textContent = `${formatBytes(catalog.programs[selected].bytes)} module`;
@@ -400,6 +421,7 @@ async function race() {
 try {
   catalog = await (await fetch("/api/build")).json();
   byId("run").onclick = run;
+  byId("fail-sync").onchange = run;
   byId("input").oninput = () => {
     pending?.abort();
     byId("run").disabled = false;
@@ -419,7 +441,7 @@ try {
     try {
       const response = await fetch("/api/conformance", { method: "POST", signal: AbortSignal.timeout(10000) });
       const { checks, ok } = await response.json();
-      state.textContent = ok ? `✓ ${Object.keys(checks).length} checks passed · streams, errors and file identity`
+      state.textContent = ok ? `✓ ${Object.keys(checks).length} checks passed · streams, files and sync failures`
         : `Failed: ${Object.keys(checks).filter((name) => !checks[name]).join(", ")}`;
     } catch {
       state.textContent = "The Worker didn’t return a report. Retry the checks.";

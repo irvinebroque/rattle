@@ -1,16 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { run } from "../src/runtime.ts";
-import { copy } from "../src/files.ts";
+import { missing, runFiles } from "./platform.mjs";
+import { checkSocket } from "./socket.mjs";
 
 if (process.argv[2] === "execute") {
   const module = new WebAssembly.Module(readFileSync("program.wasm"));
-  const stderr = (bytes) => process.stderr.write(bytes);
-  const inputs = process.argv[4] ? JSON.parse(process.argv[4]) : { args: [], variables: {} };
-  const result = process.argv[3] === "cp" ? copy(module, readFileSync("in"))
-    : run(module, readFileSync(0), 1024 * 1024, undefined, stderr, (exports) => initialize(exports, inputs));
-  if (result.output) process.stdout.write(result.output);
+  const inputs = JSON.parse(process.argv[4]);
+  const result = await runFiles(module, { stdin: readFileSync(0), files: seed(process.argv[3]), ...inputs });
+  if (inputs.checkSocket) await checkSocket(module);
+  process.stderr.write(result.stderr);
+  process.stdout.write(result.output);
+  writeFileSync("wasm-files.json", snapshot(result.files));
   process.exitCode = result.status;
 } else {
   const rows = [];
@@ -39,7 +40,8 @@ if (process.argv[2] === "execute") {
   for (const name of [
     "programs/head", "programs/cat", "programs/cat/vectored", "programs/allowing/logs",
     "programs/cp", "programs/inputs/echo", "programs/inputs/variable", "first_programs/bank",
-    "first_programs/generic_search_tree",
+    "first_programs/generic_search_tree", "programs/cp/named", "programs/save", "programs/replace",
+    "programs/replace/durable", "programs/allowing/library", "programs/allowing/system",
   ]) {
     if (selected.size && !selected.has(name)) continue;
     if (!rows.some((row) => row.program === name && row.result === "match")) {
@@ -49,30 +51,15 @@ if (process.argv[2] === "execute") {
   writeFileSync("/out/compatibility.json", JSON.stringify(rows, null, 2) + "\n");
 }
 
-function initialize(exports, { args, variables }) {
-  if (!exports.rattle_inputs) return;
-  const argv = ["./program.verdict", ...args];
-  const envp = Object.entries(variables).map(([key, value]) => `${key}=${value}`);
-  const texts = [...argv, ...envp].map((value) => Buffer.from(value + "\0"));
-  const bytes = texts.reduce((sum, text) => sum + text.length, 0);
-  const aligned = Math.ceil(bytes / 8) * 8;
-  const size = aligned + 8 * (texts.length + 2);
-  const base = Number(exports.rattle_map(BigInt(size)));
-  if (!base) throw new Error("Could not map program inputs");
-  const memory = Buffer.from(exports.memory.buffer);
-  const pointers = base + aligned;
-  const environment = pointers + (argv.length + 1) * 8;
-  let cursor = base;
-  let argsEnd = base;
-  memory.fill(0, pointers, base + size);
-  for (const [index, text] of texts.entries()) {
-    const slot = pointers + (index + Number(index >= argv.length)) * 8;
-    memory.writeBigUInt64LE(BigInt(cursor), slot);
-    cursor += text.copy(memory, cursor);
-    if (index < argv.length) argsEnd = cursor;
-  }
-  const bounds = [base, argsEnd, cursor, pointers, environment, base + size];
-  bounds.forEach((address, index) => memory.writeBigUInt64LE(BigInt(address), exports.rattle_inputs.value + index * 8));
+function seed(name) {
+  const out = Buffer.alloc(9001, 91);
+  if (name === "cp" || name === "named") return { in: Buffer.alloc(8193, 42), out };
+  if (["save", "replace", "durable"].includes(name)) return { out };
+  return {};
+}
+
+function snapshot(files) {
+  return JSON.stringify(Object.keys(files).sort().map((name) => [name, Buffer.from(files[name]).toString("base64")]));
 }
 
 function probe(dir, cwd) {
@@ -102,28 +89,35 @@ function probe(dir, cwd) {
   }
   const wasm = readFileSync(`${cwd}/program.wasm`);
   const bytes = wasm.length;
-  const imports = WebAssembly.Module.imports(new WebAssembly.Module(wasm))
-    .filter((entry) => entry.module === "sys" && !["read", "write", "readv", "writev", "report"].includes(entry.name))
-    .map((entry) => entry.name).sort();
-  if (imports.length && name !== "cp") return { bytes, result: "host", detail: imports.join(", ") };
+  const module = new WebAssembly.Module(wasm);
+  const unsupported = missing(module);
+  if (unsupported.length) return { bytes, result: "host", detail: unsupported.join(", ") };
   const options = { cwd, timeout: 5000, killSignal: "SIGKILL", input: input ? readFileSync(`${dir}/${input}`) : Buffer.alloc(0) };
-  if (name === "cp") writeFileSync(`${cwd}/in`, Buffer.alloc(8193, 42));
+  if (name === "save") options.input = Buffer.alloc(8193, 37);
+  const original = new Set(readdirSync(cwd));
+  for (const [path, data] of Object.entries(seed(name))) writeFileSync(`${cwd}/${path}`, data);
   const argumentList = build.match(/^\s*arguments = (\[[^\]]*\])/m)?.[1];
   const variableMap = build.match(/^\s*variables = (\{[^}]*\})/m)?.[1];
   const args = argumentList ? JSON.parse(argumentList.replace(/,\s*\]/, "]")) : [];
+  if (dir.endsWith("/programs/cp/named")) args.push("in", "out");
   const variables = variableMap ? JSON.parse(variableMap.replace(/,\s*\}/, "}")) : {};
   const native = spawnSync("./program.verdict", args, { ...options, env: variables });
-  if (name === "cp" && native.status === 0) native.stdout = readFileSync(`${cwd}/out`);
-  const actual = spawnSync(process.execPath, [import.meta.filename, "execute", name, JSON.stringify({ args, variables })], options);
+  const files = Object.fromEntries(readdirSync(cwd).filter((path) => !original.has(path))
+    .map((path) => [path, readFileSync(`${cwd}/${path}`)]));
+  const checkSocket = dir.endsWith("/programs/allowing/system");
+  const actual = spawnSync(process.execPath, [import.meta.filename, "execute", name, JSON.stringify({ args, variables, checkSocket })], options);
   if (actual.error || native.error) return { bytes, result: "runtime", detail: actual.error?.code || native.error.code };
-  const trapped = actual.stderr.includes("/project/src/runtime.ts:") || actual.stderr.includes("RuntimeError:");
+  const trapped = !existsSync(`${cwd}/wasm-files.json`);
   if (trapped || actual.signal || native.signal) {
+    if (trapped) console.error(actual.stderr.toString().slice(-800));
     return { bytes, result: "runtime", detail: `Linux ${native.signal || native.status}, Wasm ${actual.signal || (trapped ? "trap" : actual.status)}` };
   }
   const expected = fixture("output");
   const fixtureMatches = !expected || (existsSync(`${dir}/${expected}`) && readFileSync(`${dir}/${expected}`).equals(native.stdout));
   const sameOutput = actual.stdout.equals(native.stdout) && actual.stderr.equals(native.stderr);
-  const matches = native.status === actual.status && sameOutput && fixtureMatches;
-  const message = !fixtureMatches ? "fixture differs" : !sameOutput ? "output differs" : name === "cp" ? "file bytes" : "stdout";
-  return { bytes, result: matches ? "match" : "different", detail: `Linux ${native.status}, Wasm ${actual.status} · ${actual.stdout.length} B ${message}` };
+  const sameFiles = snapshot(files) === readFileSync(`${cwd}/wasm-files.json`, "utf8");
+  const matches = native.status === actual.status && sameOutput && fixtureMatches && sameFiles;
+  const message = !fixtureMatches ? "fixture differs" : !sameOutput ? "output differs" : !sameFiles ? "files differ" :
+    files.out ? `${files.out.length} B out` : `${actual.stdout.length} B stdout`;
+  return { bytes, result: matches ? "match" : "different", detail: `Linux ${native.status}, Wasm ${actual.status} · ${message}` };
 }

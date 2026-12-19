@@ -13,6 +13,7 @@ docker run --rm --platform linux/amd64 --network none --read-only \
   --mount "type=bind,source=$rattle/third_party/rust/compiler/backend/abi/layout,target=/rattle/third_party/rust/compiler/backend/abi/layout,readonly" \
   --mount "type=bind,source=$PWD/scripts,target=/project/scripts,readonly" \
   --mount "type=bind,source=$PWD/src,target=/project/src,readonly" \
+  --mount "type=bind,source=$PWD/build,target=/project/build,readonly" \
   --mount "type=bind,source=$stage/out,target=/out" \
   --entrypoint /bin/bash \
   node@sha256:a747ad80c8a161b650d79a6da9c422005b91148b18b8d2c669eb5a0b7c07e600 "$@"

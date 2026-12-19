@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { deflateSync } from "node:zlib";
-import { copy } from "../src/files.ts";
+import { copy, missing, runFiles } from "../scripts/platform.mjs";
 import { stream, StreamLimit } from "../src/streams.ts";
 import { run } from "../src/runtime.ts";
 import { frameOrigin } from "../src/origin.ts";
@@ -14,15 +14,19 @@ const load = (name) => new WebAssembly.Module(readFileSync(`build/${name}.wasm`)
 const cat = load("cat");
 const head = load("head");
 const cp = load("cp");
+const durable = load("durable");
 const frames = load("frames");
 const source = (...chunks) => ReadableStream.from(chunks.map((chunk) => Buffer.from(chunk)));
 const limit = 65536;
 
 test("the published modules request only the host functions their contracts need", () => {
   const hooks = ["rattle.abort", "rattle.remainder", "rattle.trap"];
-  for (const name of ["cat", "head", "cp", "adler32", "inflate", "frames", "scene"]) {
+  for (const name of ["cat", "head", "cp", "adler32", "inflate", "frames", "scene", "durable"]) {
     const program = load(name);
-    const expected = [...hooks, "sys.read", "sys.write"];
+    const expected = name === "durable"
+      ? [...hooks, "sys.openat", "sys.clock_gettime", "sys.ftruncate", "sys.fsync", "sys.close", "sys.renameat2"]
+      : [...hooks, "sys.read", "sys.write"];
+    assert.deepEqual(missing(program), []);
     if (name === "cp") expected.push("sys.close", "sys.fstat", "sys.ftruncate", "sys.openat");
     if (name === "head" || name === "scene") expected.push("sys.report");
     const imports = WebAssembly.Module.imports(program);
@@ -112,18 +116,46 @@ test("the same cat, head and checksum modules run through Emscripten libc", () =
   }
 });
 
-test("cp handles missing input, aliases, truncation and multiple transfers", () => {
+test("cp handles missing input, aliases, truncation and multiple transfers", async () => {
   const bytes = Buffer.alloc(8193, 42);
-  const result = copy(cp, bytes, { chunk: 61, existing: Buffer.alloc(9000) });
+  const result = await copy(cp, bytes, { chunk: 61, existing: Buffer.alloc(9000) });
   assert.equal(result.status, 0);
   assert.equal(result.truncated, true);
   assert.ok(bytes.equals(result.output));
-  const alias = copy(cp, bytes, { alias: true });
+  const alias = await copy(cp, bytes, { alias: true });
   assert.equal(alias.status, 1);
   assert.equal(alias.truncated, false);
   assert.ok(bytes.equals(alias.output));
   assert.deepEqual(alias.calls, ["openat", "openat", "fstat", "fstat", "close", "close"]);
-  assert.equal(copy(cp, null).status, 1);
+  assert.equal((await copy(cp, null)).status, 1);
+});
+
+test("durable syncs the resized draft before replacing out and preserves both names on failure", async () => {
+  const out = Buffer.alloc(9001, 37);
+  const draft = Buffer.from("busy");
+  const zeros = Buffer.alloc(4096);
+  const snapshots = [];
+  const result = await runFiles(durable, { files: { out }, onSync: (data) => snapshots.push(data) });
+  assert.deepEqual(snapshots, [zeros]);
+  assert.deepEqual(result.calls, ["openat", "clock_gettime", "ftruncate", "fsync", "close", "renameat2"]);
+  assert.equal(result.status, 0);
+  assert.deepEqual(Object.keys(result.files), ["out"]);
+  assert.ok(zeros.equals(result.files.out));
+  const failed = await runFiles(durable, {
+    files: { out }, onSync() { throw Object.assign(new Error("sync failure"), { code: "EIO" }); },
+  });
+  assert.equal(failed.status, 1);
+  assert.deepEqual(failed.calls, result.calls.slice(0, -1));
+  assert.ok(out.equals(failed.files.out));
+  assert.ok(zeros.equals(failed.files.new));
+  const collision = await runFiles(durable, { files: { out, new: draft } });
+  assert.equal(collision.status, 1);
+  assert.deepEqual(collision.calls, ["openat"]);
+  assert.ok(out.equals(collision.files.out));
+  assert.ok(draft.equals(collision.files.new));
+  for (const name of ["/tmp/out", "../out", "..", "dir/file", "a\0b"]) {
+    await assert.rejects(runFiles(durable, { files: { [name]: out } }), /single filename/);
+  }
 });
 
 test("frames validate before each release and fail the body after a late error", { timeout: 3000 }, async () => {

@@ -34,6 +34,11 @@
       "bytes": 226886,
       "sha256": "8b89147186583bd0d7e859c6c1e5d6695c55126bcebe849c8c663cf1a64ff6c9",
       "mir": "e7e15f892074156eacc9404d8c771343ae2cc6c66711e9d150510558a2ce395b"
+    },
+    "durable": {
+      "bytes": 179556,
+      "sha256": "fbc17e417861628cf3dab3789719a362fea40add2abb804443ebeb2441d48024",
+      "mir": "b068f9194cf694cbcb106ce467873ff5fbf1d1df1d5dc30a28bda873ad00adb9"
     }
   },
   "diagnostics": [
