@@ -72,6 +72,9 @@ impl Module<'_> {
                 B::Sub(_) => format!("BITS({a}-{b})"),
                 B::Mul(_) => format!("BITS({a}*{b})"),
                 B::Div(_) => format!("BITS({a}/{b})"),
+                // Rattle keeps the first operand on ties, including signed zeros.
+                B::Min(_) => format!("(__builtin_isnan({a}) || {b} < {a} ? {y} : {x})"),
+                B::Max(_) => format!("(__builtin_isnan({a}) || {a} < {b} ? {y} : {x})"),
                 B::Eq => format!("({a}=={b})"),
                 B::Ne => format!("({a}!={b})"),
                 B::Lt => format!("({a}<{b})"),
@@ -131,19 +134,19 @@ impl Module<'_> {
             for byte in name.bytes() {
                 assert!(byte.is_ascii_alphanumeric() || byte == b'_');
             }
-            return format!("sys_{name}({})", arguments(args));
+            return format!("sys_{name}({})", self.arguments(f, args));
         }
         if matches!(op, I::SpinLoop | I::Fence) {
             return String::from("0");
         }
         let first = args.next().unwrap();
-        let x = operand(first);
+        let x = self.value(f, first);
         match op {
             I::Transmute(_, _) | I::Addr | I::BlackBox(_) => x,
             I::Select(_) => format!(
                 "({x}?{}:{})",
-                operand(args.next().unwrap()),
-                operand(args.next().unwrap())
+                self.value(f, args.next().unwrap()),
+                self.value(f, args.next().unwrap())
             ),
             I::Wide(WideOp::WideningMul, _) => {
                 let y = operand(args.next().unwrap());
@@ -181,8 +184,8 @@ impl Module<'_> {
             }
             I::WithAddr => operand(args.next().unwrap()),
             I::MapPages => format!("map_pages({x})"),
-            I::UnmapPages => format!("unmap_pages({x},{})", arguments(args)),
-            I::RemapPages => format!("remap_pages({x},{})", arguments(args)),
+            I::UnmapPages => format!("unmap_pages({x},{})", self.arguments(f, args)),
+            I::RemapPages => format!("remap_pages({x},{})", self.arguments(f, args)),
             I::Repeat(_) => {
                 let View::Array(t, count) = self.types.view(target) else {
                     panic!("expected array");
@@ -201,7 +204,7 @@ impl Module<'_> {
             I::AtomicStore(_, ty) => format!(
                 "({{ PUT({},{x},0,{}); 0; }})",
                 self.ctype(f.resolve(ty)),
-                arguments(args)
+                self.arguments(f, args)
             ),
             I::Swap(_, ty)
             | I::CompareExchange(_, ty)
@@ -210,13 +213,13 @@ impl Module<'_> {
                 let y = operand(args.next().unwrap());
                 let update = match op {
                     I::Swap(..) => y,
-                    I::CompareExchange(..) => format!("old=={y}?{}:old", arguments(args)),
+                    I::CompareExchange(..) => format!("old=={y}?{}:old", self.arguments(f, args)),
                     _ => format!("old+{y}"),
                 };
                 format!("({{ {c} old=GET({c},{x},0); PUT({c},{x},0,{update}); old; }})")
             }
             I::Wake => String::from("0"),
-            I::Wait => format!("wait_single_thread({x},{})", arguments(args)),
+            I::Wait => format!("wait_single_thread({x},{})", self.arguments(f, args)),
             _ => panic!("unsupported intrinsic {op:?}"),
         }
     }

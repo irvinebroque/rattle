@@ -80,6 +80,57 @@ impl Module<'_> {
         }
     }
 
+    // Inside WithWitness, the hidden type can affect local layouts and
+    // generic calls. Specialize the scope for each reachable implementation
+    // and select the correct scope by table identity at runtime.
+    pub fn open_witness<'a>(
+        &mut self,
+        frame: &mut Frame,
+        pointer: Operand,
+        trait_id: ItemId,
+        terms: mir::List<'a, mir::Term<'a>>,
+        locals: mir::List<'_, Ty>,
+        body: Body<'_>,
+    ) {
+        if self.opened_at.is_none() {
+            self.opened_at = Some(self.tables.len());
+        }
+        let mut args = Vec::new();
+        for i in 0..frame.env.len() {
+            args.push(frame.env.lookup(i).unwrap());
+        }
+        let outer_locals = frame.locals.len();
+        for row in 0..self.tables.len() {
+            let witness = self.tables[row];
+            let View::Witness(id) = self.types.view(witness) else {
+                panic!("expected a trait witness");
+            };
+            let Some(Declaration::Impl(implementation)) = self.types.declaration(id) else {
+                panic!("missing implementation");
+            };
+            if implementation.trait_id != trait_id {
+                continue;
+            }
+            args.push(witness);
+            let generics = Generics {
+                parameter_count: args.len() as u32,
+                terms: terms.clone(),
+            };
+            let env = self.types.instantiate(&generics, &args).unwrap();
+            args.pop();
+            let outer = std::mem::replace(&mut frame.env, env);
+            self.code.push_str(&format!(
+                "if ({} == PTR(&witnesses[{row}])) {{\n",
+                operand(pointer)
+            ));
+            self.variables(frame, locals.clone());
+            self.body(frame, body.clone());
+            self.code.push_str("} else ");
+            frame.locals.truncate(outer_locals);
+            frame.env = outer;
+        }
+    }
+
     pub fn indirect(
         &mut self,
         f: &Frame,
@@ -96,7 +147,7 @@ impl Module<'_> {
                 parameters.push_str(", ");
             }
             parameters.push_str(&self.ctype(f.ty(op)));
-            inputs.push_str(&operand(op));
+            inputs.push_str(&self.value(f, op));
         }
         if parameters.is_empty() {
             parameters.push_str("void");

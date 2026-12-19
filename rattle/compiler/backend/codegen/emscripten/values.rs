@@ -86,7 +86,7 @@ impl Module<'_> {
 
     pub fn rvalue(&mut self, f: &Frame, target: Concrete, r: Rvalue<'_>) -> String {
         match r {
-            Rvalue::Operand(op) => operand(op),
+            Rvalue::Operand(op) => self.value(f, op),
             Rvalue::AddressOf(place) => self.place(f, place).0,
             Rvalue::Load(place) => {
                 let (address, t) = self.place(f, place);
@@ -102,7 +102,8 @@ impl Module<'_> {
                 s.push_str(&self.tag("&a", t, v));
                 for (i, op) in fields.enumerate() {
                     let (offset, field) = self.field(t, v, i as u64);
-                    s.push_str(&self.store("&a", offset, field, &operand(op)));
+                    let value = self.value(f, op);
+                    s.push_str(&self.store("&a", offset, field, &value));
                 }
                 s.push_str(" a; })");
                 s
@@ -147,7 +148,7 @@ impl Module<'_> {
             }
             Rvalue::FunctionPointer(call) => format!("PTR(&f{})", self.function(f, call)),
             Rvalue::Intrinsic(op, args) => self.intrinsic(f, target, op, args),
-            Rvalue::ChooseBits(mir::Format::Binary64, x) => operand(x),
+            Rvalue::ChooseBits(_, x) => operand(x),
             Rvalue::RoundingCast(
                 _,
                 from,
@@ -159,17 +160,25 @@ impl Module<'_> {
                     View::Scalar(
                         Ty::Float(mir::Format::Binary64) | Ty::MaybeNan(mir::Format::Binary64),
                     ) => operand(op),
+                    // Float locals carry their IEEE bits. Decode before widening.
+                    View::Scalar(
+                        Ty::Float(mir::Format::Binary32) | Ty::MaybeNan(mir::Format::Binary32),
+                    ) => format!("BITS(__builtin_bit_cast(float, (uint32_t){}))", operand(op)),
                     _ => format!("BITS(({}){})", self.number(t), operand(op)),
                 }
             }
             Rvalue::SaturatingCast(Ty::Float(mir::Format::Binary64), Ty::Int(to), x) => {
                 let v = format!("F64({})", operand(x));
-                match to {
-                    mir::IntTy::U8 => format!("(!({v}>0)?0:{v}>=255?255:(uint8_t){v})"),
-                    mir::IntTy::I32 => format!(
-                        "(__builtin_isnan({v})?0:{v}<=INT32_MIN?INT32_MIN:{v}>=INT32_MAX?INT32_MAX:(int32_t){v})"
-                    ),
-                    _ => panic!("unsupported saturating cast to {to:?}"),
+                let width = to.width();
+                assert!(width <= 64);
+                // C only defines a floating-to-integer conversion inside range.
+                // Test NaNs and the two bounds before performing the cast.
+                if to.is_signed() {
+                    format!(
+                        "(__builtin_isnan({v})?0:{v}<=INT{width}_MIN?INT{width}_MIN:{v}>=INT{width}_MAX?INT{width}_MAX:(int{width}_t){v})"
+                    )
+                } else {
+                    format!("(!({v}>0)?0:{v}>=UINT{width}_MAX?UINT{width}_MAX:(uint{width}_t){v})")
                 }
             }
             Rvalue::Cast(ty, _, op) | Rvalue::TruncatingCast(ty, _, op) => {

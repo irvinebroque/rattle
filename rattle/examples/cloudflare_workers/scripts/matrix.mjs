@@ -41,17 +41,11 @@ if (process.argv[2] === "execute") {
   for (const name of selected) {
     if (!rows.some((row) => row.program === name)) throw new Error(`No upstream program named ${name}. Check the suite and path.`);
   }
-  for (const name of [
-    "programs/head", "programs/cat", "programs/cat/vectored", "programs/allowing/logs",
-    "programs/cp", "programs/inputs/echo", "programs/inputs/variable", "first_programs/bank",
-    "first_programs/generic_search_tree", "programs/cp/named", "programs/save", "programs/replace",
-    "programs/replace/durable", "programs/allowing/library", "programs/allowing/system",
-  ]) {
-    if (selected.size && !selected.has(name)) continue;
-    if (!rows.some((row) => row.program === name && row.result === "match")) {
-      throw new Error(`${name} no longer matches Linux. Inspect the matrix log.`);
-    }
-  }
+  // Compare by program so a new match cannot hide a regression.
+  const required = JSON.parse(readFileSync(new URL("./required-matches.json", import.meta.url)));
+  const matched = new Set(rows.filter(row => row.result === "match").map(row => row.program));
+  const regressions = required.filter(name => (!selected.size || selected.has(name)) && !matched.has(name));
+  if (regressions.length) throw new Error(`Programs no longer matching Linux: ${regressions.join(", ")}`);
   writeFileSync("/out/compatibility.json", JSON.stringify(rows, null, 2) + "\n");
   if (fixtures) writeFileSync("/out/suite/fixtures.json", JSON.stringify(fixtures, null, 2) + "\n");
 }

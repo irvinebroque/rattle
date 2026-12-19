@@ -31,6 +31,7 @@ struct Module<'a> {
     functions: Vec<Instance>,
     data: Vec<ItemId>,
     tables: Vec<Concrete>,
+    opened_at: Option<usize>,
     slots: Vec<Slot>,
     sizes: Vec<u64>,
     inputs: bool,
@@ -97,7 +98,6 @@ impl Module<'_> {
 
     fn emit(&mut self, index: usize, packed: &PackedFunction) {
         let f = packed.get();
-        assert!(matches!(f.entry, Entry::Start));
         let env = self
             .types
             .instantiate(&f.generics, &self.functions[index].1)
@@ -124,15 +124,31 @@ impl Module<'_> {
         signature.push_str(")");
         self.declarations.push_str(&format!("{signature};\n"));
         self.code.push_str(&format!("{signature} {{\n"));
-        for ty in f.variables {
+        self.variables(&mut frame, f.variables);
+        if let Entry::Resume(tag, local, count) = f.entry {
+            // The future stores its state between polls. MIR places every
+            // resume point outside temporary storage, so a direct jump is safe.
+            let value = self.rvalue(&frame, frame.locals[local as usize], Rvalue::Load(tag));
+            self.code
+                .push_str(&format!("v{local} = {value};\nswitch (v{local}) {{\n"));
+            for label in 0..count {
+                self.code
+                    .push_str(&format!("case {label}: goto resume_{label};\n"));
+            }
+            self.code.push_str("default: rattle_abort(0);\n}\n");
+        }
+        self.body(&mut frame, f.body);
+        self.code.push_str("__builtin_trap();\n}\n");
+    }
+
+    fn variables(&mut self, frame: &mut Frame, variables: mir::List<'_, Ty>) {
+        for ty in variables {
             let n = frame.locals.len();
             let t = frame.resolve(ty);
             let c = self.ctype(t);
             self.code.push_str(&format!("{c} v{n}={{0}};\n"));
             frame.locals.push(t);
         }
-        self.body(&mut frame, f.body);
-        self.code.push_str("__builtin_trap();\n}\n");
     }
 
     fn ctype(&mut self, t: Concrete) -> String {
@@ -177,6 +193,7 @@ fn main() {
         functions: vec![(entry, Vec::new())],
         data: Vec::new(),
         tables: Vec::new(),
+        opened_at: None,
         slots: Vec::new(),
         sizes: Vec::new(),
         inputs: false,
@@ -198,6 +215,17 @@ fn main() {
         m.wire(rows, cols);
         rows = m.tables.len();
         cols = m.slots.len();
+        // A later callee may construct another implementation of a trait
+        // already opened by a caller. Re-emit the bodies against the enlarged
+        // table set, retaining the function indices and wired slots.
+        if let Some(seen) = m.opened_at {
+            if seen < rows {
+                m.code.clear();
+                m.declarations.clear();
+                m.opened_at = None;
+                i = 0;
+            }
+        }
     }
     eprintln!("Lowered {i} Rattle function instances");
     let mut index = 0;
@@ -248,18 +276,30 @@ fn operand(op: Operand) -> String {
     }
 }
 
-fn arguments(args: mir::List<'_, Operand>) -> String {
-    let mut result = String::new();
-    for op in args {
-        if !result.is_empty() {
-            result.push_str(", ");
-        }
-        result.push_str(&operand(op));
-    }
-    result
-}
-
 impl Module<'_> {
+    // MIR uses zero bits for uninitialized storage. A MaybeUninit can
+    // occupy an entire aggregate, including fields of a suspended future.
+    fn value(&mut self, f: &Frame, op: Operand) -> String {
+        if let Operand::Constant(Ty::Term(index), 0) = op {
+            let t = f.env.lookup(index).unwrap();
+            if matches!(self.types.view(t), View::MaybeUninit(_)) {
+                return format!("({}){{0}}", self.ctype(t));
+            }
+        }
+        operand(op)
+    }
+
+    fn arguments(&mut self, f: &Frame, args: mir::List<'_, Operand>) -> String {
+        let mut result = String::new();
+        for op in args {
+            if !result.is_empty() {
+                result.push_str(", ");
+            }
+            result.push_str(&self.value(f, op));
+        }
+        result
+    }
+
     fn body(&mut self, f: &mut Frame, body: Body<'_>) {
         for statement in body {
             let id = f.serial;
@@ -276,7 +316,8 @@ impl Module<'_> {
                 }
                 Statement::Store(dest, src) => {
                     let (p, t) = self.place(f, dest);
-                    self.store(&p, 0, t, &operand(src))
+                    let value = self.value(f, src);
+                    self.store(&p, 0, t, &value)
                 }
                 Statement::Call(n, FunctionRef::Indirect(pointer), args) => {
                     self.indirect(f, n, operand(pointer), args)
@@ -289,7 +330,7 @@ impl Module<'_> {
                 }
                 Statement::Call(n, callee, args) => {
                     let index = self.function(f, callee);
-                    format!("v{n} = f{index}({});", arguments(args))
+                    format!("v{n} = f{index}({});", self.arguments(f, args))
                 }
                 Statement::Cond(test, a, b) => {
                     self.code.push_str(&format!("if ({}) {{\n", operand(test)));
@@ -311,6 +352,10 @@ impl Module<'_> {
                     self.code.push_str("default: ;\n");
                     self.body(f, default);
                     String::from("}")
+                }
+                Statement::WithWitness(table, id, terms, locals, body) => {
+                    self.open_witness(f, table, id, terms, locals, body);
+                    String::from("__builtin_trap();")
                 }
                 Statement::WithStorage(n, ty, b) => {
                     let layout = self.types.layout(f.resolve(ty)).unwrap();
@@ -334,10 +379,11 @@ impl Module<'_> {
                     f.labels.pop();
                     format!("goto L{id};")
                 }
+                Statement::Label(label) => format!("resume_{label}: ;"),
                 Statement::Exit(depth) => {
                     format!("goto L{};", f.labels[f.labels.len() - 1 - depth as usize])
                 }
-                Statement::Return(op) => format!("return {};", operand(op)),
+                Statement::Return(op) => format!("return {};", self.value(f, op)),
                 Statement::Abort(kind) => {
                     let number = match kind {
                         mir::AbortKind::UserAbort => 0,
