@@ -330,6 +330,29 @@ function matrix() {
   }
 }
 
+const reasons = {
+  assembly: ["x86 assembly", "Rattle can run the machine code on Linux, but cannot include it in the checked MIR file that feeds the Wasm backend."],
+  linux: ["Linux system calls", "These fixtures use Linux signals, socket options or process and device APIs outside the Worker host."],
+  panic: ["Expected panic", "The upstream test expects a panic. A Linux signal and a Wasm trap count as stops, even when both are intentional."],
+  proofs: ["Missing proofs", "These examples leave proof obligations open. The checker stops before Wasm generation."],
+  foreign: ["External C code", "This program calls C functions that the Rattle library build cannot link."],
+  float: ["Floating point", "The backend cannot translate a floating-point operation in this program."],
+  order: ["Output order", "Two threads print without a lock. The comparison requires the same byte order as the Linux run."],
+  other: ["Other stops", "See the table for the first failure in each program."],
+};
+
+function reason({ program, detail, result }) {
+  if (result === "match") return null;
+  if (detail.includes("machine code")) return "assembly";
+  if (detail.includes("goals that proofs/")) return "proofs";
+  if (detail.startsWith("Linux-specific")) return "linux";
+  if (detail.startsWith("Expected panic")) return "panic";
+  if (detail.startsWith("Foreign dependency")) return "foreign";
+  if (detail.includes("unsupported floating point")) return "float";
+  if (program === "programs/printers" && detail.includes("output differs")) return "order";
+  return "other";
+}
+
 async function compatibility() {
   const rows = await (await fetch("/api/compatibility")).json();
   const labels = { match: "Match", different: "Mismatch", runtime: "Exit / trap", host: "Missing host calls", emit: "Wasm build", check: "MIR check", excluded: "Excluded" };
@@ -353,11 +376,44 @@ async function compatibility() {
     segment.style.flexGrow = count;
     byId("distribution").append(segment);
   }
+  const causes = byId("causes");
+  const counts = new Map();
+  for (const row of rows) {
+    const key = reason(row);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (counts.size) {
+    causes.hidden = false;
+    causes.querySelector("summary").textContent = `Why ${rows.length - passed} programs didn’t match`;
+    const group = document.createElement("optgroup");
+    group.label = "Reason";
+    filter.append(group);
+    for (const [key, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+      const [title, description] = reasons[key];
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = key;
+      button.textContent = `${title} (${count})`;
+      group.append(new Option(button.textContent, key));
+      button.onclick = () => {
+        filter.value = filter.value === key ? "" : key;
+        query.value = "";
+        differences.checked = false;
+        render();
+      };
+      item.append(button, description);
+      causes.querySelector("ul").append(item);
+    }
+  }
   function render() {
+    for (const button of causes.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.value === filter.value));
+    }
     const body = byId("program-list");
     body.replaceChildren();
     for (const { program, result, bytes, detail } of rows) {
-      if (filter.value && filter.value !== result) continue;
+      if (filter.value && filter.value !== result && filter.value !== reason({ program, result, detail })) continue;
       if (!program.includes(query.value.toLowerCase().trim())) continue;
       const worker = live.get(program);
       if (differences.checked && (!worker || worker.result === result)) continue;

@@ -270,9 +270,13 @@
           <div id="totals"></div>
           <div id="distribution" aria-hidden="true"></div>
           <p>A match means Linux and Wasm agreed on the exit status, stdout, stderr and final files for one fixture. A dash means there’s no Wasm build to run.</p>
+          <details id="causes" hidden>
+            <summary></summary>
+            <ul></ul>
+          </details>
           <div class="filters">
             <input id="find" type="search" placeholder="Find a program…" aria-label="Find a program" />
-            <select id="outcome" aria-label="Filter by Node result"></select>
+            <select id="outcome" aria-label="Filter by result or reason"></select>
             <label><input type="checkbox" id="differences" disabled /> Only Node / Workers differences</label>
             <span id="shown" role="status"></span>
           </div>

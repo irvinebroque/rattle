@@ -217,6 +217,20 @@ try {
     assert.equal(await peer.locator("#draft").inputValue(), "Revision one 🦀");
     await peer.close();
     await navigate("#suite");
+    await page.locator("#causes summary").click();
+    const total = await page.locator("#program-list tr").count();
+    const programs = new Set();
+    for (const button of await page.locator("#causes button").all()) {
+      await button.click();
+      const matches = await page.locator("#program-list a").allTextContents();
+      assert.equal(matches.length, Number((await button.textContent()).match(/\((\d+)\)/)[1]));
+      for (const name of matches) programs.add(name);
+    }
+    const passed = Number((await page.locator("#totals").textContent()).match(/(\d+) matches/)[1]);
+    assert.equal(programs.size, total - passed);
+    await checkWidth();
+    await page.locator("#outcome").selectOption("");
+    await page.locator("#causes summary").click();
     await page.locator("#check-host").click();
     await page.getByText("9 checks passed", { exact: false }).waitFor();
     await page.locator("#check-network").click();

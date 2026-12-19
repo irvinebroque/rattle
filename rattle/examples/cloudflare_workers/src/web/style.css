@@ -733,6 +733,22 @@ th:first-child {
 #distribution span { background: currentColor; }
 #distribution .excluded { background: var(--line); }
 .report p, #shown { color: var(--sub); font-size: 14px; }
+#causes { margin-top: 18px; border-bottom: 1px solid var(--line); }
+#causes ul { list-style: none; margin: 12px 0 0; padding: 0; }
+#causes li {
+  display: grid;
+  grid-template-columns: minmax(185px, 24%) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  color: var(--sub);
+}
+#causes button { text-align: left; color: var(--ink); font-weight: 560; }
+#causes button:hover, #causes button:focus-visible { text-decoration: underline; }
+#causes button[aria-pressed="true"] { color: #ae400c; }
+@media (max-width: 650px) {
+  #causes li { grid-template-columns: 1fr; gap: 3px; }
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
