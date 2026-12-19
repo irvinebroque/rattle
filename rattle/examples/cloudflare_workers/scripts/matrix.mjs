@@ -64,7 +64,9 @@ function probe(dir, cwd) {
   const name = basename(dir);
   const build = existsSync(`${dir}/BUILD.bazel`) ? readFileSync(`${dir}/BUILD.bazel`, "utf8") : "";
   const blocked = (detail) => ({ result: "excluded", detail });
-  if (dir.includes("/linux/")) return blocked("Linux-specific fixture");
+  if (dir.includes("/linux/") && name !== "exists") {
+    return blocked("Linux-specific fixture");
+  }
   const { crates, excluded } = planCrates(dir, build, "/rattle", sdk);
   if (excluded) return blocked(excluded);
   const fixture = (key) => build.match(new RegExp(`^\\s*${key} = "([^"]+)"`, "m"))?.[1];
@@ -130,7 +132,11 @@ function probe(dir, cwd) {
   const trapped = !existsSync(`${cwd}/wasm-files.json`);
   if (trapped || actual.signal || native.signal) {
     if (trapped) console.error(actual.stderr.toString().slice(-800));
-    return { bytes, result: "runtime", detail: `Linux ${native.signal || native.status}, Wasm ${actual.signal || (trapped ? "trap" : actual.status)}` };
+    // A deliberate Linux panic is still a stop. A Wasm trap alone cannot
+    // establish that the same instruction failed or the same text was printed.
+    const panicTest = /\bstatus\s*=\s*PANICKED\b/.test(build) || dir.endsWith("/programs/reports");
+    const prefix = panicTest && native.signal === "SIGILL" ? "Expected panic · " : "";
+    return { bytes, result: "runtime", detail: `${prefix}Linux ${native.signal || native.status}, Wasm ${actual.signal || (trapped ? "trap" : actual.status)}` };
   }
   const fixtureMatches = quadratic ? doubles(3).equals(native.stdout) : !expected || (existsSync(`${dir}/${expected}`) && readFileSync(`${dir}/${expected}`).equals(native.stdout));
   const sameOutput = actual.stdout.equals(native.stdout) && actual.stderr.equals(native.stderr);

@@ -9,6 +9,9 @@ import { run } from "../src/runtime.ts";
 
 const load = (name) => new WebAssembly.Module(readFileSync(`/out/${name}.wasm`));
 const { copy, runFiles } = bindPlatform(load("platform"));
+const threads = load("threads");
+assert.equal((await runFiles(threads)).status, 0);
+await assert.rejects(runFiles(threads, { stdin: Buffer.of(1) }), /All Rattle threads are blocked/);
 const stream = bindStreams(runFiles);
 const cp = load("cp");
 const frames = load("frames");

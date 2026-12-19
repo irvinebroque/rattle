@@ -32,7 +32,10 @@ cp build/platform.{mjs,wasm} "$stage/out/"
   ../../tests/programs/replace/durable
 ../../../bin/rattle build --target wasm32 --native --memory-mib 16 --out-dir "$stage/out" "$stage/frames"
 bash scripts/container.sh "$stage" -c 'node /project/scripts/compare.mjs'
+cp test/threads.c "$stage/out/threads.c"
+bash ../../compiler/backend/codegen/emscripten/standalone.sh "$stage/out/threads" 4194304
 bash scripts/container.sh "$stage" -c 'node /project/scripts/conformance.mjs'
+rm "$stage/out/threads.wasm"
 rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -O -C panic=abort -C strip=symbols \
   programs/baseline.rs -o "$stage/out/rust.wasm"
 chmod 644 "$stage/out/rust.wasm"

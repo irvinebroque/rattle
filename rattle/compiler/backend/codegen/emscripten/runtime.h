@@ -157,3 +157,10 @@ static int64_t sys_sendto(int fd, uint64_t p, size_t n, int flags, uint64_t addr
     }
 }
 #endif
+
+// Linux open(path, flags, mode) is openat(AT_FDCWD, ...). The guest passes
+// directory descriptors in a zero-extended 32-bit slot, including -100.
+static int64_t sys_open(uint64_t path, uint64_t flags, uint64_t mode, uint64_t len) {
+    const uint32_t cwd = (uint32_t)-100;
+    return sys_openat(cwd, path, flags, mode, len);
+}
