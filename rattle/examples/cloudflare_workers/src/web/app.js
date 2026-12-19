@@ -1,4 +1,5 @@
 import { mountScene } from "/scene.js";
+import { mountEditions } from "/editions.js";
 
 const byId = (id) => document.getElementById(id);
 const encoder = new TextEncoder();
@@ -82,6 +83,7 @@ let catalog;
 let selected;
 let pending;
 let scene;
+let notebook;
 const formatBytes = (size) => `${size.toLocaleString("en-US")} B`;
 const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -226,10 +228,13 @@ function route() {
   pending?.abort();
   scene?.dispose();
   scene = null;
+  notebook?.dispose();
+  notebook = null;
   const hash = location.hash.slice(1);
-  const section = ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
+  const section = /^editions(?:\/|$)/.test(hash) ? "editions" : ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
   for (const [id, tab] of [
     ["playground", "play"],
+    ["editions", "notes"],
     ["proof", "proofs"],
     ["benchmarks", "results"],
     ["compatibility", "suite"],
@@ -238,6 +243,7 @@ function route() {
     byId(tab).classList.toggle("active", id === section);
   }
   if (section !== "playground") {
+    if (section === "editions") notebook = mountEditions();
     window.scrollTo(0, 0);
     return;
   }
@@ -308,10 +314,14 @@ async function compatibility() {
   const labels = { match: "Match", different: "Mismatch", runtime: "Exit / trap", host: "Missing host calls", emit: "Wasm build", check: "MIR check", excluded: "Excluded" };
   const passed = rows.filter((row) => row.result === "match").length;
   const built = rows.filter((row) => row.bytes).length;
-  byId("totals").textContent = `${passed} matches · ${built} Wasm builds · ${rows.length} programs`;
+  byId("totals").textContent = `Node: ${passed} matches · ${built} Wasm builds · ${rows.length} programs`;
+  const live = new Map();
+  const differences = byId("differences");
+  const state = byId("replay-state");
+  const replay = byId("replay");
   const filter = byId("outcome");
   const query = byId("find");
-  filter.add(new Option("All results", ""));
+  filter.add(new Option("All Node results", ""));
   for (const [key, label] of Object.entries(labels)) {
     const count = rows.filter((row) => row.result === key).length;
     if (!count) continue;
@@ -328,6 +338,8 @@ async function compatibility() {
     for (const { program, result, bytes, detail } of rows) {
       if (filter.value && filter.value !== result) continue;
       if (!program.includes(query.value.toLowerCase().trim())) continue;
+      const worker = live.get(program);
+      if (differences.checked && (!worker || worker.result === result)) continue;
       const row = body.insertRow();
       const link = document.createElement("a");
       link.textContent = program;
@@ -336,12 +348,47 @@ async function compatibility() {
       const badge = row.insertCell();
       badge.textContent = labels[result];
       badge.className = result;
+      const current = row.insertCell();
+      current.textContent = worker ? labels[worker.result] : bytes ? "Not run" : "—";
+      current.className = worker?.result ?? "excluded";
       row.insertCell().textContent = bytes ? formatBytes(bytes) : "—";
-      row.insertCell().textContent = detail;
+      row.insertCell().textContent = worker && worker.result !== "match" ? `${detail} · Workers: ${worker.detail}` : detail;
     }
     byId("shown").textContent = `${body.rows.length} of ${rows.length}`;
   }
-  filter.onchange = query.oninput = render;
+  filter.onchange = query.oninput = differences.onchange = render;
+  replay.disabled = false;
+  replay.onclick = async () => {
+    replay.disabled = true;
+    differences.checked = false;
+    differences.disabled = true;
+    live.clear();
+    render();
+    let start = 0;
+    let matches = 0;
+    state.textContent = `Starting ${built} programs…`;
+    try {
+      do {
+        const response = await fetch(`/api/compatibility/workers?start=${start}`, { method: "POST", signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error();
+        const batch = await response.json();
+        for (const row of batch.rows) {
+          live.set(row.program, row);
+          if (row.result === "match") matches++;
+        }
+        start = batch.next;
+        state.textContent = `Workers · ${batch.colo} · ${live.size} of ${batch.total} run · ${matches} match Linux`;
+        render();
+      } while (start !== null);
+      const changed = rows.filter(row => live.has(row.program) && live.get(row.program).result !== row.result).length;
+      state.textContent += ` · ${changed} differ from Node`;
+    } catch {
+      state.textContent = `Stopped after ${live.size} runs. Retry to get a complete report.`;
+    } finally {
+      replay.disabled = false;
+      differences.disabled = !live.size;
+    }
+  };
   render();
 }
 
@@ -427,6 +474,21 @@ try {
   byId("correct").onclick = () => mutation(false);
   byId("broken").onclick = () => mutation(true);
   byId("race").onclick = race;
+  byId("check-network").onclick = async () => {
+    const state = byId("network-state");
+    byId("check-network").disabled = true;
+    state.textContent = "Waiting for the echo…";
+    try {
+      const response = await fetch("/api/network", { method: "POST", signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error();
+      const { received, calls } = await response.json();
+      state.textContent = `✓ Echoed ${JSON.stringify(received)} · ${calls.join(" → ")}`;
+    } catch {
+      state.textContent = "No echo from the TCP service. Try the greeting again.";
+    } finally {
+      byId("check-network").disabled = false;
+    }
+  };
   byId("check-host").onclick = async () => {
     const state = byId("host-state");
     byId("check-host").disabled = true;

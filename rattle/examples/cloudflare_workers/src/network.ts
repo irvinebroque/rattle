@@ -29,7 +29,8 @@ async function greet(ctx: ExecutionContext) {
       if (destination.host !== "127.0.0.1" || destination.port !== port || reply) throw new Error("Unexpected guest destination.");
       const socket = ctx.exports.Greeting.connect(`greeting.internal:${port}`);
       this.writer = socket.writable.getWriter();
-      reply = new Response(socket.readable).text().catch(() => "");
+      const timeout = setTimeout(() => void socket.close().catch(() => {}), 5000);
+      reply = new Response(socket.readable).text().catch(() => "").finally(() => clearTimeout(timeout));
       socket.opened.then(() => {
         this.connecting = false;
         this.emit("connect");

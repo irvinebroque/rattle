@@ -1,8 +1,8 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Fail a file sync](https://rattle-wasm-echo.roundtrip.workers.dev/#durable) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
+[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Publish a revision](https://rattle-wasm-echo.roundtrip.workers.dev/#editions) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
 
-Run eight precompiled Rattle programs on one Worker. The playground sends input bytes, never source code. Each request gets fresh Wasm memory and I/O state. The native and Wasm builds use the same `cat`, `head`, `cp` and `replace/durable` sources, contracts and proofs.
+The playground runs eight precompiled Rattle programs on Workers through Emscripten. It sends input bytes, never source code. Each run gets fresh Wasm memory and I/O state. The notebook shares files across runs through a SQLite-backed Durable Object.
 
 ```sh
 curl -sS --data-binary Wikipedia https://rattle-wasm-echo.roundtrip.workers.dev/api/adler32 | od -An -tx1
@@ -22,7 +22,7 @@ rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/tests/prog
 
 Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.
 
-The driver supports single binary crates with the bundled standard library, not arbitrary Bazel graphs. `wasm32` names the output format: the backend uses 32-bit Wasm linear memory while preserving the compiler’s Linux x86-64 MIR layout and 64-bit syscall arguments. This is **not WASI**. The [TypeScript host](src/runtime.ts) provides `sys.read`, `sys.write`, `sys.report` and the Rattle runtime hooks. For example, inside a Worker:
+The driver supports single binary crates with the bundled standard library, not arbitrary Bazel graphs. `wasm32` names the output format: the backend uses 32-bit Wasm linear memory while preserving the compiler’s Linux x86-64 MIR layout and 64-bit syscall arguments. This is **not WASI**. For a standalone module that only needs stdio you can use the [minimal TypeScript host](src/runtime.ts) instead of the playground’s Emscripten runtime:
 
 ```ts
 import head from './dist/head.wasm';
@@ -72,6 +72,28 @@ exit 1   openat → clock_gettime → ftruncate → fsync → close             
 
 `?fault=sync` injects `EIO` at the sync boundary. Both requests return HTTP 200 with the final `out` bytes, `X-Rattle-Exit` and `X-Rattle-Calls`. The [proof](../../tests/programs/replace/durable/specs/Lib.antt) constrains the operations before rename. It doesn’t guarantee crash recovery: the program never syncs the directory. Worker `/tmp` is temporary, and the runtime removes each directory after the run.
 
+## Publish a revision on Workers
+
+Open [Editions](https://rattle-wasm-echo.roundtrip.workers.dev/#editions), publish some text, then open the same link in a second tab. Edit the draft and select **Simulate sync failure**. The first tab shows `fsync → close` without `renameat2`. The second still shows the last published text. Publish successfully to see both tabs update. If both editors type at once, the notebook keeps the losing draft for review.
+
+The [notebook](src/editions.ts) runs three existing programs without changing their sources or proofs:
+
+1. [`save`](../../tests/programs/save/specs/Lib.antt) stages stdin in `out`. Its contract constrains what it writes, not whether it writes every byte.
+2. [`cp/named`](../../tests/programs/cp/named/specs/Lib.antt) copies `out` to `page-N`. Its contract limits file operations. The Worker separately checks every archived byte against the request.
+3. [`replace/durable`](../../tests/programs/replace/durable/specs/Lib.antt) creates a **separate marker**, resizes it to 4 KiB, syncs it, closes it and renames it to `vN/out`. Readers only see revisions with a marker. The proof covers the program’s call order, not SQLite, the Worker or the three-program transaction.
+
+The [runtime linker](scripts/link-platform.mjs) exposes two per-instance hooks in the pinned Emscripten output. The [filesystem hook](src/mount.ts) routes NODEFS to `worker-fs-mount` and `durable-object-fs` instead of copying files into `/tmp`. The mount uses descriptor-based `fchmodSync` because the package routes path-based `chmodSync` to the unmounted filesystem. On `fsync`, the binding flushes the file and uses JSPI to wait for `storage.sync()` before the guest can rename the marker. No SDK or Workers changes are necessary.
+
+```sh
+origin=https://rattle-wasm-echo.roundtrip.workers.dev
+key=$(node -p 'crypto.randomUUID()')
+curl -sS -H "X-Notebook: $key" -H 'If-Match: "0"' --data-binary 'first' "$origin/api/editions"
+curl -sS -H "X-Notebook: $key" -H 'If-Match: "1"' --data-binary 'second' "$origin/api/editions?fault=sync"
+curl -sS -H "X-Notebook: $key" "$origin/api/editions?revision=1"
+```
+
+`POST` accepts up to 16 KiB of UTF-8. Expect `201` on publication, `409` for a stale revision and `422` for the simulated failure. A hibernating WebSocket announces revision numbers, not document contents. **Anyone with the link can read and edit.** The key lives in the URL fragment; the browser sends it in a request header or WebSocket subprotocol. Don’t use this demo for secrets. Each notebook keeps 12 revisions and expires seven days after the last publication attempt that passed the version check.
+
 ## Programs and HTTP contract
 
 POST raw bytes to a program to receive raw bytes. `POST /` remains an alias for `/api/cat`. `GET /` serves the UI. `GET /api/build` returns source, hashes, proof diagnostics and the benchmark record.
@@ -114,7 +136,7 @@ curl -sS -X POST "$origin/api/conformance"
 curl -sS "$origin/api/proxy"
 ```
 
-[`stream()`](src/streams.ts) wraps `sys.read` and `sys.write` with `WebAssembly.Suspending` and calls `_start` through `WebAssembly.promising`. A read waits for data instead of reporting a temporary empty queue as EOF. A write copies bytes out of Wasm memory and waits for downstream demand before returning the count. Cancellation releases the input reader. No Wasm instance handles two requests.
+The [binding](programs/bind.mjs) connects Emscripten’s stdin and stdout to [Web Streams](src/streams.ts). JSPI lets the guest suspend while libc waits for input or the response consumer. Reads don’t mistake a temporarily empty queue for EOF. Writes wait for downstream demand before returning a count. Cancellation releases the input reader. No Wasm instance handles two requests.
 
 - `/api/stream/head` reads up to 64 KiB and can finish after the first newline without waiting for EOF. The program may read ahead within a buffer.
 - `/api/stream/cat` echoes up to 8 MiB on the public route. `npm run stress` tests 1 GiB **locally**, checking every output byte and producer lead. It does not upload a gigabyte to Workers.
@@ -148,11 +170,19 @@ node -e 'for (const text of ["first\n", "second\n"]) {
 
 The [Rattle adapter](programs/frames.rt) accepts 1–16 members of up to 4,096 compressed bytes each. Its `bounded` contract ties every successful result to `Zlib.decode` and limits it to 65,536 bytes. [Loop invariants](programs/Frames.antt) bound the input offset and total decoded bytes by the number of completed frames times 65,536. The module caps linear memory at 16 MiB; decoding can exhaust that budget before the length check. Before any output, invalid or oversized decoded members return `422`; compressed-size and heap limits return `413`. The proof does not cover HTTP, complete I/O histories for this adapter, heap availability or CPU time.
 
-`GET /api/proxy` reads a fixed two-frame demo file. A [SQLite-backed Durable Object](src/volume.ts) runs `cp` on first access and saves both files atomically. It never persists a caller’s upload. Set `RATTLE_FRAME_ORIGIN` **at build time** to select a trusted HTTPS URL or a `tcp://host:port` producer instead. The [origin adapter](src/origin.ts) refuses HTTP redirects and never takes a destination from a request. TCP here supplies stdin through `node:net`; the guest does not implement arbitrary Linux socket calls.
+`GET /api/proxy` reads a fixed two-frame demo file. A [SQLite-backed Durable Object](src/volume.ts) runs `cp` directly on the mounted filesystem on first access. It never persists a caller’s upload. Set `RATTLE_FRAME_ORIGIN` **at build time** to select a trusted HTTPS URL or a `tcp://host:port` producer instead. The [origin adapter](src/origin.ts) refuses HTTP redirects and never takes a destination from a request. TCP here supplies stdin through `node:net`.
+
+## Connect from the guest
+
+Run `curl -sS -X POST https://rattle-wasm-echo.roundtrip.workers.dev/api/network`. The unmodified [`allowing/system`](../../tests/programs/allowing/system/src/main.rt) program reads a line, opens a `TcpStream`, writes `hello\n`, closes it and sleeps. It exits 42 even when the connection fails, so the Worker also checks the bytes that come back.
+
+Emscripten’s `-sNODERAWSOCKETS` handles the socket calls. The [network hook](src/network.ts) adapts its outbound write stream to a private Workers TCP service binding instead of using Node’s internal handle API. The receiving Worker dispatches the connection to a `node:net` echo server. JSPI suspends the guest for connect and sleep. The adapter only maps `127.0.0.1:7` to that service. It doesn’t expose a general TCP client or accept a host, port or payload from HTTP.
 
 ## Upstream compatibility
 
-Run `npm run matrix` to replace [the snapshot](build/compatibility.json), then `npm run build` to publish it in a local preview. [The dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) filters by path and outcome. CI reruns the sweep on each push to `main` and attaches the JSON as `upstream-compatibility`. A deployment serves the snapshot it bundled, not live CI state.
+On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [CI snapshot](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. The difference filter compares outcome categories, not error messages.
+
+Run `npm run matrix -- --worker-fixtures --out-dir build` on x86-64 Linux to regenerate both the snapshot and [replay inputs](build/suite/fixtures.json), then `npm run build` to preview. CI repeats the sweep on each push to `main`, checks the committed outputs and attaches `upstream-compatibility` and `workers-replay`.
 
 To rerun just one fixture without overwriting the full snapshot, use `npm run matrix -- --out-dir .tools first_programs/generic_search_tree`. Inspect `.tools/compatibility-probe.json` for the result. The runner stops if a source symlink points outside the mounted trees, rather than counting a missing file as a checker failure.
 

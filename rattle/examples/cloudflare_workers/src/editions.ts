@@ -32,23 +32,24 @@ function json(data: object, status = 200) {
 
 export class Editions extends DurableObject {
   async fetch(request: Request) {
+    const unopened = request.method === "GET" && await this.ctx.storage.getAlarm() === null;
     if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       if (this.ctx.getWebSockets().length >= 16) return new Response("Too many open tabs for this notebook.", { status: 429 });
       const { 0: client, 1: server } = new WebSocketPair();
       this.ctx.acceptWebSocket(server);
-      server.send(String(onVolume(this.ctx.storage, () => history()[0] ?? 0)));
+      server.send(unopened ? "0" : String(onVolume(this.ctx.storage, () => history()[0] ?? 0)));
       return new Response(null, { status: 101, webSocket: client, headers: { "Sec-WebSocket-Protocol": "editions" } });
     }
     const url = new URL(request.url);
     if (request.method === "GET") {
-      return onVolume(this.ctx.storage, () => {
-        const revisions = history();
+      const read = (revisions: number[]) => {
         const latest = revisions[0] ?? 0;
         const version = Number(url.searchParams.get("revision") ?? latest);
         if (version !== latest && !revisions.includes(version)) return json({ error: "Revision no longer available. Open the latest revision." }, 404);
         const text = version ? fs.readFileSync(page(version)).toString() : "";
         return json({ latest, version, revisions, text });
-      });
+      };
+      return unopened ? read([]) : onVolume(this.ctx.storage, () => read(history()));
     }
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
     const input = await readInput(request, limit);
@@ -60,6 +61,9 @@ export class Editions extends DurableObject {
     }
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
+        if (request.headers.get("If-Match") !== '"0"' && await this.ctx.storage.getAlarm() === null) {
+          return json({ latest: 0, error: "No published revision. Open the notebook before publishing." }, 409);
+        }
         return await onVolume(this.ctx.storage, async volume => {
           const revisions = history();
           const latest = revisions[0] ?? 0;

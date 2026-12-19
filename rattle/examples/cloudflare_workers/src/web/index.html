@@ -18,7 +18,7 @@
           >Rattle<span>Wasm</span></a
         >
         <nav>
-          <a id="play" href="#scene">Playground</a><a id="proofs" href="#proof">Proofs</a
+          <a id="play" href="#scene">Playground</a><a id="notes" href="#editions">Editions</a><a id="proofs" href="#proof">Proofs</a
           ><a id="suite" href="#compatibility">Compatibility</a><a id="results" href="#benchmarks">Benchmarks</a>
         </nav>
         <a class="github" href="https://github.com/irvinebroque/rattle" target="_blank" rel="noopener"
@@ -148,6 +148,52 @@
           <pre id="command"></pre>
         </details>
       </section>
+      <section id="editions" hidden>
+        <div class="intro">
+          <div><h1>Shared notebook<span>.</span></h1>
+            <p>Publish a revision through three unmodified Rattle programs running on Workers.</p>
+          </div>
+          <div class="actions">
+            <a href="#editions" class="outline">New notebook</a>
+            <button class="outline" id="share-note">Copy link ↗</button>
+          </div>
+        </div>
+        <div class="notebook">
+          <div class="terminal">
+            <div class="bar"><strong><label for="draft">Your draft</label></strong><span class="status" id="presence">Connecting</span></div>
+            <textarea id="draft" disabled placeholder="Write a note…"></textarea>
+            <div class="bar foot"><span id="revision"></span><span id="draft-size"></span></div>
+            <div class="controls">
+              <button class="primary" id="publish" disabled>Publish →</button>
+              <button class="outline" id="simulate" disabled>Simulate sync failure</button>
+              <button id="download-note">Download ↓</button>
+            </div>
+          </div>
+          <div class="source">
+            <div class="bar"><strong><span class="dot"></span>Publication trace</strong><span>Wasm → SQLite</span></div>
+            <ol id="trace"></ol>
+            <div class="bar foot"><span id="publication" role="status"></span></div>
+          </div>
+        </div>
+        <div id="history" hidden>
+          <div class="actions"><h2>Published revisions</h2><div class="actions" id="revisions"></div></div>
+          <div id="previous" hidden>
+            <pre id="saved"></pre>
+            <div class="actions">
+              <button class="outline" id="restore">Use this text</button>
+              <button class="outline" id="keep" hidden>Keep my draft</button>
+              <span id="review"></span>
+            </div>
+          </div>
+        </div>
+        <div class="contract">
+          <div><h2>Why the rename matters</h2>
+            <p>Before <code>replace/durable</code> can rename a marker, it must successfully resize and sync the file, then close it. Simulate a failed sync and open the link in another tab. You’ll still see the previous revision. Rattle checks the marker’s calls, not the notebook or crash recovery.</p>
+          </div>
+          <a class="outline" href="https://github.com/irvinebroque/rattle/blob/main/rattle/tests/programs/replace/durable/specs/Lib.antt" target="_blank" rel="noopener">Read the contract ↗</a>
+        </div>
+        <p class="retention">Anyone with the link can read and edit. Don’t enter secrets. Workers keeps the last 12 revisions and deletes the notebook seven days after the last publish attempt.</p>
+      </section>
       <section id="proof" hidden>
         <div class="intro">
           <div>
@@ -201,25 +247,34 @@
       <section id="compatibility" hidden>
         <div class="intro">
           <div><h1>Upstream compatibility<span>.</span></h1>
-            <p>Unmodified programs from Anthropic’s two example suites. Compare native Linux with Rattle on Emscripten in Node.</p>
+            <p>Compare unmodified Rattle programs with native Linux. Run the same Wasm builds on Workers and compare with the Node snapshot from CI.</p>
           </div>
-          <a class="outline" href="/api/compatibility">View JSON ↗</a>
+          <a class="outline" href="/api/compatibility">Node snapshot ↗</a>
         </div>
         <div class="report">
           <div class="host-check">
-            <button type="button" class="primary" id="check-host">Run host checks →</button>
+            <button type="button" class="primary" id="replay" disabled>Run on Workers →</button>
+            <span id="replay-state" role="status">Run every Wasm build on this Worker.</span>
+          </div>
+          <div class="host-check">
+            <button type="button" class="outline" id="check-host">Run host checks →</button>
             <span id="host-state" role="status">Check streams and file identity on this Worker.</span>
+          </div>
+          <div class="host-check">
+            <button type="button" class="outline" id="check-network">Send TCP greeting →</button>
+            <span id="network-state" role="status">Run allowing/system against a private node:net echo server.</span>
           </div>
           <div id="totals"></div>
           <div id="distribution" aria-hidden="true"></div>
-          <p>A match means Linux and Wasm agreed on the exit status, stdout, stderr and final files for one fixture. The host checks run separately on Workers.</p>
+          <p>A match means Linux and Wasm agreed on the exit status, stdout, stderr and final files for one fixture. A dash means there’s no Wasm build to run.</p>
           <div class="filters">
             <input id="find" type="search" placeholder="Find a program…" aria-label="Find a program" />
-            <select id="outcome" aria-label="Filter by result"></select>
+            <select id="outcome" aria-label="Filter by Node result"></select>
+            <label><input type="checkbox" id="differences" disabled /> Only Node / Workers differences</label>
             <span id="shown" role="status"></span>
           </div>
           <div class="scroll"><table>
-            <thead><tr><th>Program</th><th>Result</th><th>Wasm</th><th>Details</th></tr></thead>
+            <thead><tr><th>Program</th><th>Node</th><th>Workers</th><th>Wasm</th><th>Details</th></tr></thead>
             <tbody id="program-list"></tbody>
           </table></div>
         </div>

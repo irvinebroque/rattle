@@ -29,6 +29,7 @@ import styles from "./web/style.css?raw";
 import script from "./web/app.js?raw";
 import preview from "./web/preview.js?raw";
 import controls from "./web/scene.js?raw";
+import notebook from "./web/editions.js?raw";
 
 export { RattleVolume } from "./volume";
 export { RayTracer } from "./scene";
@@ -45,6 +46,7 @@ const pages = new Map([
   ["/lab.js", [script, "text/javascript"]],
   ["/preview.js", [preview, "text/javascript"]],
   ["/scene.js", [controls, "text/javascript"]],
+  ["/editions.js", [notebook, "text/javascript"]],
   ["/rattle.svg", ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path fill="#ff6227" d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2zM2 27l10 9H2z"/></svg>', "image/svg+xml"]],
   ["/api/build", [JSON.stringify(catalog), "application/json"]],
   ["/api/compatibility", [JSON.stringify(compatibility), "application/json"]],
