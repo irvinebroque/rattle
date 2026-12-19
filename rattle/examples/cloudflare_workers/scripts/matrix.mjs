@@ -65,7 +65,6 @@ function probe(dir, cwd) {
   const build = existsSync(`${dir}/BUILD.bazel`) ? readFileSync(`${dir}/BUILD.bazel`, "utf8") : "";
   const blocked = (detail) => ({ result: "excluded", detail });
   if (dir.includes("/linux/")) return blocked("Linux-specific fixture");
-  if (name === "endless") return blocked("Spawns a nonterminating thread");
   const { crates, excluded } = planCrates(dir, build, "/rattle", sdk);
   if (excluded) return blocked(excluded);
   const fixture = (key) => build.match(new RegExp(`^\\s*${key} = "([^"]+)"`, "m"))?.[1];

@@ -35,6 +35,8 @@ struct Module<'a> {
     slots: Vec<Slot>,
     sizes: Vec<u64>,
     inputs: bool,
+    threads: bool,
+    locals: String,
     declarations: String,
     code: String,
     init: String,
@@ -197,6 +199,8 @@ fn main() {
         slots: Vec::new(),
         sizes: Vec::new(),
         inputs: false,
+        threads: false,
+        locals: String::new(),
         declarations: String::new(),
         code: String::new(),
         init: String::new(),
@@ -251,6 +255,14 @@ fn main() {
             rows,
             cols.max(1)
         ));
+    }
+    if m.threads {
+        out.push_str("struct thread_locals {\n");
+        out.push_str(&m.locals);
+        out.push_str("};\n#include \"threads.h\"\n");
+    } else {
+        out.push_str("#define TLS(name) name\n#define TICK() ((void)0)\n");
+        out.push_str("#define rattle_wait wait_single_thread\n#define rattle_wake(p,n) 0\n");
     }
     out.push_str(&m.declarations);
     out.push_str(&m.code);
@@ -373,7 +385,7 @@ impl Module<'_> {
                     format!("L{id}: ;")
                 }
                 Statement::Loop(b) => {
-                    self.code.push_str(&format!("L{id}: ;\n"));
+                    self.code.push_str(&format!("L{id}: TICK();\n"));
                     f.labels.push(id);
                     self.body(f, b);
                     f.labels.pop();

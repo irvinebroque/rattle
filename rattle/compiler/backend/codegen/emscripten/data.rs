@@ -27,6 +27,14 @@ impl Module<'_> {
             .unwrap();
         let t = env.resolve(ty).unwrap();
         let layout = self.types.layout(t).unwrap();
+        if self.threads && value.is_none() {
+            self.locals.push_str(&format!(
+                "_Alignas({}) uint8_t g{index}[{}];\n",
+                layout.align(),
+                layout.size().max(1)
+            ));
+            return;
+        }
         self.declarations.push_str(&format!(
             "_Alignas({}) static uint8_t g{index}[{}];\n",
             layout.align(),

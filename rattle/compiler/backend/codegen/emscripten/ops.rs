@@ -218,8 +218,25 @@ impl Module<'_> {
                 };
                 format!("({{ {c} old=GET({c},{x},0); PUT({c},{x},0,{update}); old; }})")
             }
-            I::Wake => String::from("0"),
-            I::Wait => format!("wait_single_thread({x},{})", self.arguments(f, args)),
+            I::Spawn => {
+                self.threads = true;
+                format!("rattle_spawn({x},{})", self.arguments(f, args))
+            }
+            I::Wake => {
+                let count = match args.next() {
+                    Some(n) => operand(n),
+                    None => String::from("UINT32_MAX"),
+                };
+                format!("rattle_wake({x},{count})")
+            }
+            I::Wait => {
+                let expected = operand(args.next().unwrap());
+                let timeout = match args.next() {
+                    Some(n) => operand(n),
+                    None => String::from("UINT64_MAX"),
+                };
+                format!("rattle_wait({x},{expected},{timeout})")
+            }
             _ => panic!("unsupported intrinsic {op:?}"),
         }
     }

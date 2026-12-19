@@ -59,6 +59,106 @@ export function initialize(exports, { args = [], variables = {} }) {
   bounds.forEach((address, index) => memory.writeBigUInt64LE(BigInt(address), exports.rattle_inputs.value + index * 8));
 }
 
+// One queue per Wasm instance. JSPI preserves Wasm frames across a pause.
+// LLVM's address-taken locals live in linear memory, so we must also switch
+// its stack pointer and the Rattle thread-local block before resuming a job.
+function scheduler() {
+  const ready = [];
+  const waiting = new Set();
+  let current, stack, notify, fail, idle;
+
+  function pause() {
+    current.sp = stack.value;
+    return new Promise(resume => {
+      current.resume = resume;
+      notify({ paused: true });
+    });
+  }
+
+  function wake(job) {
+    waiting.delete(job);
+    if (job.timer !== undefined) clearTimeout(job.timer);
+    job.timer = undefined;
+    ready.push(job);
+    idle?.();
+  }
+
+  const imports = {
+    spawn(entry, argument, base, sp) {
+      ready.push({ entry, argument, base, sp });
+    },
+    yield: new WebAssembly.Suspending(() => {
+      if (!ready.length) return;
+      ready.push(current);
+      return pause();
+    }),
+    wait: new WebAssembly.Suspending((word, timeout) => {
+      const job = current;
+      job.word = word;
+      waiting.add(job);
+      if (timeout !== -1n) {
+        const ms = Math.min(2147483647, Math.ceil(Number(BigInt.asUintN(64, timeout)) / 1e6));
+        job.timer = setTimeout(() => wake(job), ms);
+      }
+      return pause();
+    }),
+    wake(word, count) {
+      let remaining = count >>> 0;
+      for (const job of waiting) {
+        if (!remaining) break;
+        if (job.word === word) {
+          wake(job);
+          remaining--;
+        }
+      }
+    },
+  };
+
+  async function run(wasm) {
+    stack = wasm.__stack_pointer;
+    const main = { base: 0, sp: stack.value };
+    const start = WebAssembly.promising(wasm._start);
+    const child = WebAssembly.promising(wasm.rattle_entry);
+    function select(job) {
+      stack.value = job.sp;
+      wasm.rattle_select(job.base);
+    }
+
+    ready.push(main);
+    try {
+      for (;;) {
+        if (!ready.length) {
+          if (![...waiting].some(job => job.timer !== undefined)) throw new Error("All Rattle threads are blocked");
+          await new Promise(resolve => { idle = resolve; });
+          idle = undefined;
+        }
+        current = ready.shift();
+        select(current);
+        // Only the selected job runs. Its completion can arrive many turns
+        // after it started, so it signals the current turn's promise.
+        const event = await new Promise((resolve, reject) => {
+          notify = resolve;
+          fail = reject;
+          if (current.resume) {
+            current.resume();
+          } else {
+            const result = current === main ? start() : child(current.entry, current.argument);
+            result.then(status => notify({ status }), error => fail(error));
+          }
+        });
+        if (event.paused) continue;
+        if (current === main) return event.status;
+        // The child stack is inside the allocation being freed.
+        select(main);
+        wasm.rattle_release(current.base);
+      }
+    } finally {
+      for (const job of waiting) if (job.timer !== undefined) clearTimeout(job.timer);
+    }
+  }
+  return { imports, run };
+}
+
 export function bindPlatform(compiled) {
   const available = new Set(WebAssembly.Module.exports(compiled).map(({ name }) => name));
   function missing(program) {
@@ -149,8 +249,9 @@ export function bindPlatform(compiled) {
           sys[name] = ["connect", "nanosleep", "fsync"].includes(name) ? new WebAssembly.Suspending(call) : call;
         }
       }
+      const threads = WebAssembly.Module.imports(program).some(i => i.module === "threads") ? scheduler() : null;
       const instance = new WebAssembly.Instance(program, {
-        sys,
+        sys, threads: threads?.imports,
         rattle: {
           abort(kind) {
             if (kind === 2 && options.stream) options.stream.heapLimit();
@@ -162,7 +263,7 @@ export function bindPlatform(compiled) {
       });
       host.guest = instance.exports.memory;
       initialize(instance.exports, options);
-      const status = await WebAssembly.promising(instance.exports._start)();
+      const status = threads ? await threads.run(instance.exports) : await WebAssembly.promising(instance.exports._start)();
       const files = options.mount ? {} : Object.fromEntries(nodeFS.readdirSync(root).map((name) => [name, new Uint8Array(nodeFS.readFileSync(`${root}/${name}`))]));
       const memory = host.guest.buffer.byteLength;
       return { status, files, calls, truncated, read, writes, memory, output: FS.readFile("/stdout"), stderr: FS.readFile("/stderr") };

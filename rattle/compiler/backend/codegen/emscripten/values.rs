@@ -125,9 +125,8 @@ impl Module<'_> {
                 self.inputs = true;
                 String::from("PTR(rattle_inputs)")
             }
-            Rvalue::StaticPointer(id) | Rvalue::ThreadLocalPointer(id) => {
-                format!("PTR(g{})", intern(&mut self.data, id))
-            }
+            Rvalue::StaticPointer(id) => format!("PTR(g{})", intern(&mut self.data, id)),
+            Rvalue::ThreadLocalPointer(id) => format!("PTR(TLS(g{}))", intern(&mut self.data, id)),
             Rvalue::SizeFrom(GenericArg::TablePart(ptr, index)) => {
                 self.slot(ptr, Slot::Size(index))
             }
