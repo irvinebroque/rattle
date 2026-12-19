@@ -1,6 +1,7 @@
 [
   ["PING\nGET\nPUT apple\nGET\nQUIT\n", "PONG\nEMPTY\nOK\nVALUE apple\nBYE\n"],
   ["GET\nPUT fig\nGET\nQUIT\n", "VALUE apple\nOK\nVALUE fig\nBYE\n"],
+  ["PING\r\nPUT bad\u001bvalue\nGET\nQUIT\r\n", "PONG\nERR text\nVALUE fig\nBYE\n"],
   ["PUT \nGET\nBAD\nQUIT\n", "OK\nVALUE \nERR command\nBYE\n"],
   ["PING\nincomplete", "PONG\n"]
 ]

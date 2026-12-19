@@ -38,6 +38,34 @@ try {
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     const ready = () => page.locator("#state").filter({ hasText: "200 OK" }).waitFor();
     await checkWidth();
+    async function navigate(link) {
+      if (!await page.locator(link).isVisible()) await page.locator("#menu").click();
+      await page.locator(link).click();
+    }
+    await page.locator("#tcp-online.live").waitFor();
+    const source = await page.locator("#tcp-source").innerText();
+    assert.match(source, /fn publish/);
+    assert.match(source, /TcpListener::bind/);
+    assert.equal(await page.locator("#copy-tcp code").textContent(), "nc rattle.roundtrip.cloud 7000");
+    assert.equal(await page.locator(".tcp-blog").getAttribute("href"), "https://blog.cloudflare.com/rust-workers-emscripten-target/");
+    if (server) {
+      const value = "Hello over TCP 🦀 <test>";
+      await page.locator("#message").fill(value);
+      await page.locator("#write-message").click();
+      await page.locator(".tcp-saved").waitFor();
+      assert.deepEqual(await page.locator(".tcp-in").allTextContents(), ["PONG", "OK", "VALUE " + value]);
+    }
+    await page.locator("#read-message").click();
+    await page.locator("#read-message:enabled").waitFor();
+    if (server) assert.equal(await page.locator(".tcp-in").last().textContent(), "VALUE Hello over TCP 🦀 <test>");
+    await page.locator("#tcp-input").fill("PING");
+    await page.locator("#tcp-input").press("Enter");
+    await page.locator("#read-message:enabled").waitFor();
+    assert.equal(await page.locator(".tcp-in").last().textContent(), "PONG");
+    await page.locator("#show-source").click();
+    await page.locator("#tcp-source").waitFor();
+    await checkWidth();
+    await navigate("#play");
     const slider = page.locator("#direction");
     const animate = page.locator("#animate");
     const hd = () => page.waitForFunction(() => {
@@ -148,7 +176,7 @@ try {
     await page.locator("#correct").click();
     assert.match(await page.locator("#verdict").textContent(), /accepted/);
     await checkWidth();
-    await page.locator("#notes").click();
+    await navigate("#notes");
     await page.locator("#presence.live").waitFor();
     assert.match(page.url(), /#editions\/[0-9a-f-]{36}$/);
     const peer = await browser.newPage({ viewport });
@@ -180,7 +208,7 @@ try {
     await peer.locator("#revision").filter({ hasText: "Revision 3" }).waitFor();
     assert.equal(await peer.locator("#draft").inputValue(), "Revision one 🦀");
     await peer.close();
-    await page.locator("#suite").click();
+    await navigate("#suite");
     await page.locator("#check-host").click();
     await page.getByText("9 checks passed", { exact: false }).waitFor();
     await page.locator("#check-network").click();
@@ -198,7 +226,7 @@ try {
     await page.locator("#program-list a").first().waitFor();
     assert.equal(await page.locator("#program-list a").first().textContent(), "programs/head");
     await checkWidth();
-    await page.locator("#results").click();
+    await navigate("#results");
     const catalog = await (await page.request.get(new URL("/api/build", url).href)).json();
     const measurements = page.locator("#numbers tbody tr");
     if (catalog.benchmarks.module === catalog.programs.adler32.sha256) {
@@ -212,7 +240,7 @@ try {
     await page.getByText("All five returned", { exact: false }).waitFor();
     await checkWidth();
     assert.deepEqual(errors, []);
-    console.log(`Chromium ${viewport.width}px: all programs, proof replay and live comparison passed`);
+    console.log(`Chromium ${viewport.width}px: TCP, all programs, proof replay and live comparison passed`);
     await page.close();
   }
 } finally {

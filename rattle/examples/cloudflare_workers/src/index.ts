@@ -26,6 +26,9 @@ import { checksum } from "./baseline.js";
 import { emscripten, OutputLimit, run } from "./runtime";
 import { catalog } from "./catalog";
 import compatibility from "../build/compatibility.json";
+import serverPage from "./web/server.html?raw";
+import serverScript from "./web/server.js?raw";
+import serverStyles from "./web/server.css?raw";
 import page from "./web/index.html?raw";
 import styles from "./web/style.css?raw";
 import script from "./web/app.js?raw";
@@ -44,8 +47,9 @@ const frame = { width: 1280, height: 800 };
 const programs = { cat, head, adler32, inflate, scene };
 type Program = keyof typeof programs;
 const pages = new Map([
-  ["/", [page, "text/html"]],
-  ["/lab.css", [styles, "text/css"]],
+  ["/", [page.replace("<!-- server -->", serverPage), "text/html"]],
+  ["/lab.css", [styles + serverStyles, "text/css"]],
+  ["/server.js", [serverScript, "text/javascript"]],
   ["/lab.js", [script, "text/javascript"]],
   ["/preview.js", [preview, "text/javascript"]],
   ["/scene.js", [controls, "text/javascript"]],

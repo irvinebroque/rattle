@@ -1,8 +1,14 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Build and test the persistent TCP server](server/README.md). It uses the fork’s [in-tree backend](../../compiler/backend/codegen/emscripten), JSPI, and SQLite storage in one Durable Object. The playground below is a separate application with a precompiled compatibility snapshot.
+[Open the live TCP server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Save & reconnect**. The Worker sends `PUT` on one TCP connection and `GET` on a second. Read the same file from your terminal.
 
-[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Publish a revision](https://rattle-wasm-echo.roundtrip.workers.dev/#editions) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
+```sh
+printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
+```
+
+**Anyone can read or overwrite this public file.** The direct TCP connection is unencrypted. The [Rattle server](server/README.md) uses the fork’s [in-tree backend](../../compiler/backend/codegen/emscripten), JSPI and SQLite storage in one Durable Object. The same Worker hosts the playground below.
+
+[Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/#scene) · [Publish a revision](https://rattle-wasm-echo.roundtrip.workers.dev/#editions) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
 
 The playground runs eight precompiled Rattle programs on Workers through Emscripten. It sends input bytes, never source code. Each run gets fresh Wasm memory and I/O state. The notebook shares files across runs through a SQLite-backed Durable Object.
 
@@ -213,6 +219,8 @@ Rattle verifies the program through MIR. The C and Wasm lowering is unproved. Th
 `npm run abi` checks the same 64 KiB input and four-byte output using the direct host, Rattle through Emscripten libc, and Rust on `wasm32-unknown-emscripten`. It reports raw module sizes, memory and mean Node process CPU over 200 calls after warm-up, including instantiation and result checks. [The bridge](src/runtime.ts) copies between separate Rattle and [Rust/libc](programs/stdio.rs) memories, routing `read` and `write` through Emscripten’s WASI imports. This tests an ABI adapter, not a new Rattle code generator. The direct path avoids a second memory and extra copies. Neither route adds a MIR-to-Wasm proof.
 
 ## Deploy, observe and benchmark
+
+Deploy from this directory to serve the site and TCP handler together. The checked-in `server/build/server.mjs` and `server/build/server.wasm` let you run the site without a compiler. After editing the guest or backend, [rebuild both artifacts](server/README.md) before building the site. Public TCP also requires a [Spectrum route to the Worker](https://developers.cloudflare.com/spectrum/how-to/route-traffic-to-a-worker/).
 
 Review the target account and Worker name in `cloudflare.config.ts` first. The Worker records invocation metadata, redacts query strings and never logs request bodies.
 

@@ -1,3 +1,4 @@
+import { mountServer } from "/server.js";
 import { mountScene } from "/scene.js";
 import { mountEditions } from "/editions.js";
 
@@ -87,17 +88,18 @@ let notebook;
 const formatBytes = (size) => `${size.toLocaleString("en-US")} B`;
 const hex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
-function renderCode(text, start) {
-  const panel = byId("source");
+function renderCode(text, start, panel = byId("source"), include = () => true) {
   panel.replaceChildren();
   const tokens =
     /(\/\/.*|\b(?:fn|use|pub|mod|let|mut|return|if|else|for|in|while|loop|match|break|const|type|as|ensures|requires|always|ghost)\b|\b(?:f64|i32|u8|u32|usize|bool|[A-Z]\w*)\b|\b\d+(?:\.\d+)?\b|\b\w+(?=\())/g;
   let first;
   for (const [index, line] of text.split("\n").entries()) {
+    if (!include(line)) continue;
     const row = document.createElement("span");
     row.className = "line";
+    if (line.startsWith("fn ")) row.classList.add("function");
     row.dataset.line = index + 1;
-    if (line.startsWith(start)) first = row;
+    if (start && line.startsWith(start)) first = row;
     let cursor = 0;
     for (const match of line.matchAll(tokens)) {
       const word = match[0];
@@ -224,15 +226,33 @@ async function run() {
   }
 }
 
+// Select whole functions from the same source the guest is built from.
+// Preserve original line numbers so readers can find them in the full file.
+function renderServer(panel) {
+  let inside = false;
+  renderCode(catalog.source.server, null, panel, line => {
+    if (/^fn (publish|run)\(/.test(line)) inside = true;
+    if (!inside) return false;
+    if (line === "}") inside = false;
+    return true;
+  });
+}
+
+const menu = byId("menu");
+menu.onclick = () => menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
+byId("navigation").onclick = () => menu.setAttribute("aria-expanded", "false");
+
 function route() {
+  menu.setAttribute("aria-expanded", "false");
   pending?.abort();
   scene?.dispose();
   scene = null;
   notebook?.dispose();
   notebook = null;
   const hash = location.hash.slice(1);
-  const section = /^editions(?:\/|$)/.test(hash) ? "editions" : ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
+  const section = !hash || hash === "server" ? "server" : /^editions(?:\/|$)/.test(hash) ? "editions" : ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
   for (const [id, tab] of [
+    ["server", "tcp-link"],
     ["playground", "play"],
     ["editions", "notes"],
     ["proof", "proofs"],
@@ -243,6 +263,7 @@ function route() {
     byId(tab).classList.toggle("active", id === section);
   }
   if (section !== "playground") {
+    if (section === "server") mountServer(renderServer);
     if (section === "editions") notebook = mountEditions();
     window.scrollTo(0, 0);
     return;

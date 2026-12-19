@@ -2,6 +2,16 @@
 
 A named SQLite Durable Object owns one file called `page`. A client can replace it, reconnect, and read the same bytes after the object restarts. [The server](server.rt) uses Rattle's `TcpListener`, `TcpStream`, and `std::fs` on both Linux and Workers. The Worker has no command parser or copy of the page.
 
+## Try it live
+
+Open the [Workers demo](https://rattle-wasm-echo.roundtrip.workers.dev/), enter a public message and select **Save & reconnect**. Then run this command to read the same file over a third connection.
+
+```sh
+printf 'PING\nGET\nQUIT\n' | nc rattle.roundtrip.cloud 7000
+```
+
+For an interactive session, run `nc rattle.roundtrip.cloud 7000` and type one command per line. Try `PUT hello`, then use **Read file** in the browser. **The file is public, the TCP connection is unencrypted and anyone can replace the message.**
+
 ## Run the proof, build, and tests
 
 From this directory, use Node 24 or newer, Bash, curl, shasum, zstd, tar, Docker with Linux amd64 support and 6 GiB of memory, and [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) 7.0.5. The first build downloads a checksum-pinned Linux Rattle compiler and its library proofs. Allow at least 6 GiB of scratch space in addition to the SDK.
@@ -16,25 +26,25 @@ npx cf deploy --prebuilt --dry-run
 On an ARM host with an older Docker emulator, set `RATTLE_QEMU` to an absolute path to a static Linux `qemu-x86_64` binary for the VM's architecture. The build and native checks both use it. The compiler container runs offline.
 
 - `npm run guest` produces `build/server.mir`, `server.native`, `server.wasm`, and `server.mjs`. It builds from source without the playground binaries.
-- `npm run test:native` runs the Linux executable against [four loopback transcripts](cases.json) in a temporary directory.
+- `npm run test:native` runs the Linux executable against [five loopback transcripts](cases.json) in a temporary directory.
 - `npm test` checks the same transcripts in workerd. It also parks a partial command while a second connection commits a change, starts a new workerd with the same SQLite directory, checks room isolation, and exercises protocol limits. A test-only HTTP entrypoint drives private TCP connections through the Worker and object. The test directory is disposable.
-- `npm run build` restores the TCP-only production entrypoint. `npm run verify` runs all four steps in order. The dry run checks the production bundle locally.
+- `npm run build` builds the standalone TCP-only entrypoint. `npm run verify` runs all four steps in order. The dry run checks the production bundle locally.
 
 ## Protocol
 
-Send one LF-terminated command per line. Values are bytes excluding LF. An empty value differs from an absent page.
+Terminate each command with LF or CRLF. The server rejects ASCII control characters in stored values. An empty value differs from an absent page.
 
 | Request | Reply |
 | --- | --- |
 | `PING` | `PONG` |
 | `GET` | `EMPTY` or `VALUE <bytes>` |
-| `PUT <bytes>` | `OK` or `ERR storage` |
+| `PUT <bytes>` | `OK`, `ERR text` or `ERR storage` |
 | `QUIT` | `BYE` and EOF |
 | Unknown command | `ERR command` |
 
 A connection stops after 64 commands. A line longer than 1,024 bytes excluding LF gets `ERR length` and EOF. The object admits up to eight sessions. A blocked descriptor has a 15-second readiness timeout. The production Worker uses room `main`. All its callers share the same page. For a trusted private binding named `RATTLE`, a caller can use `env.RATTLE.connect("server.internal:7000", { allowHalfOpen: true })`.
 
-This is a private prototype without authentication. Keep it on service bindings until you have an access policy. Public [TCP ingress](https://developers.cloudflare.com/workers/runtime-apis/handlers/connect/) requires separate Spectrum routing. The test helper and the dry run do not provision a public listener.
+The [demo Worker](../src/index.ts) exports this TCP handler alongside the website. [Each browser command](../src/tcp.ts) uses the Worker's own TCP service binding. External clients reach the same handler through a [Spectrum application](https://developers.cloudflare.com/spectrum/how-to/route-traffic-to-a-worker/). [Deploy the combined site](../README.md#deploy-observe-and-benchmark) from the parent directory. The standalone build and tests here do not configure public ingress.
 
 ## How the Minecraft design maps to Rattle
 

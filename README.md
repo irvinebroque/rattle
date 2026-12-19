@@ -2,9 +2,9 @@
 
 > [!NOTE]
 > **This fork of [Anthropic’s Rattle](https://github.com/anthropics/rattle) adds experimental support for targeting WebAssembly (Wasm).**
-> [Build the persistent TCP server](rattle/examples/cloudflare_workers/server/README.md) with the fork’s [independent Emscripten backend](rattle/compiler/backend/codegen/emscripten). It runs in a SQLite Durable Object.
+> [Try the live Rattle TCP server](https://rattle-wasm-echo.roundtrip.workers.dev/) or run `nc rattle.roundtrip.cloud 7000` and type `PING`, then `GET`. The file is public. The [server](rattle/examples/cloudflare_workers/server/README.md) runs in a SQLite Durable Object and uses this fork’s [independent Emscripten backend](rattle/compiler/backend/codegen/emscripten).
 >
-> [Try eight programs on Cloudflare Workers](https://rattle-wasm-echo.roundtrip.workers.dev/), [check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), or [build your own](rattle/examples/cloudflare_workers/README.md) with `bin/rattle build --target wasm32` or `--target wasm32-unknown-emscripten`.
+> [Try eight programs on Cloudflare Workers](https://rattle-wasm-echo.roundtrip.workers.dev/#scene), [check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), or [build your own](rattle/examples/cloudflare_workers/README.md) with `bin/rattle build --target wasm32` or `--target wasm32-unknown-emscripten`.
 
 Research preview. Not maintained and not accepting contributions.
 

@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Rattle · WebAssembly on Cloudflare Workers</title>
+    <title>Rattle on Cloudflare Workers</title>
+    <meta name="description" content="Try a live TCP server written in Rattle, compiled to WebAssembly with Emscripten and backed by SQLite in a Cloudflare Durable Object." />
     <link rel="icon" href="/rattle.svg" />
     <link rel="stylesheet" href="/lab.css" />
     <script type="module" src="/lab.js"></script>
@@ -11,14 +12,15 @@
   <body>
     <header>
       <div class="wrap top">
-        <a class="brand" href="#scene" aria-label="Rattle home"
+        <a class="brand" href="#server" aria-label="Rattle home"
           ><svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
             <path d="M2 4h25l10 9-9 10H17l14 13H18L2 20h21l5-6H2z" fill="#ff6227" />
             <path d="M2 27l10 9H2z" fill="currentColor" /></svg
           >Rattle<span>Wasm</span></a
         >
-        <nav>
-          <a id="play" href="#scene">Playground</a><a id="notes" href="#editions">Editions</a><a id="proofs" href="#proof">Proofs</a
+        <button id="menu" aria-controls="navigation" aria-expanded="false">Menu</button>
+        <nav id="navigation">
+          <a id="tcp-link" href="#server">TCP server</a><a id="play" href="#scene">Playground</a><a id="notes" href="#editions">Editions</a><a id="proofs" href="#proof">Proofs</a
           ><a id="suite" href="#compatibility">Compatibility</a><a id="results" href="#benchmarks">Benchmarks</a>
         </nav>
         <a class="github" href="https://github.com/irvinebroque/rattle" target="_blank" rel="noopener"
@@ -27,9 +29,10 @@
       </div>
     </header>
     <main class="wrap">
-      <noscript>Enable JavaScript for the playground, or POST bytes to /api/cat.</noscript>
+      <noscript>Enable JavaScript for the live demo, or connect with <code>nc rattle.roundtrip.cloud 7000</code>.</noscript>
       <p id="failure" role="alert" hidden></p>
-      <section id="playground">
+      <!-- server -->
+      <section id="playground" hidden>
         <div class="intro">
           <div>
             <h1>Rattle on Workers<span>.</span></h1>
