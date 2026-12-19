@@ -6,6 +6,7 @@ export default defineConfig({
     name: "rattle-wasm-echo",
     entrypoint,
     exports: {
+      Room: exports.durableObject({ storage: "sqlite" }),
       RattleVolume: exports.durableObject({ storage: "sqlite" }),
       Editions: exports.durableObject({ storage: "sqlite" }),
       RayTracer: exports.worker(),

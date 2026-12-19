@@ -380,3 +380,17 @@ test("one scene socket serves previews and HD, then rejects invalid quality", { 
   const [closed] = await once(socket, "close");
   assert.equal(closed.code, 4002);
 });
+
+test("the demo sends a bounded line over TCP and opens a fresh connection to read it", async () => {
+  const submit = body => send({ method: "POST", body }, "/api/tcp");
+  assert.equal((await send({}, "/api/tcp")).status, 405);
+  assert.equal((await submit("PING\nQUIT")).status, 400);
+  assert.equal((await submit("a".repeat(1025))).status, 413);
+  assert.equal((await send({ method: "POST", headers: { Origin: "https://other.invalid" }, body: "PUT blocked" }, "/api/tcp")).status, 403);
+  assert.equal(await (await submit("PING")).text(), "PONG\n");
+  if (!process.env.RATTLE_WORKER_URL) {
+    const value = "a byte string • " + crypto.randomUUID();
+    assert.equal(await (await submit("PUT " + value)).text(), "OK\n");
+    assert.equal(await (await submit("GET")).text(), "VALUE " + value + "\n");
+  }
+});

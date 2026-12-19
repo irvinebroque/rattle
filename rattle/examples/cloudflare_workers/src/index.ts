@@ -1,3 +1,5 @@
+import ingress from "../server/worker";
+import { tcpExchange } from "./tcp";
 import cat from "../build/cat.wasm";
 import head from "../build/head.wasm";
 import adler32 from "../build/adler32.wasm";
@@ -31,6 +33,7 @@ import preview from "./web/preview.js?raw";
 import controls from "./web/scene.js?raw";
 import notebook from "./web/editions.js?raw";
 
+export { Room } from "../server/worker";
 export { RattleVolume } from "./volume";
 export { RayTracer } from "./scene";
 export { Editions } from "./editions";
@@ -120,9 +123,11 @@ async function execute(name: Program, engine: string, input: Uint8Array, hd: boo
 }
 
 export default {
+  connect: ingress.connect,
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === "/api/tcp") return tcpExchange(request, ctx);
     if (path === "/api/editions") return editions(request, ctx);
     if (path === "/api/compatibility/workers") return replay(request);
     if (path === "/api/network") return network(request, ctx);
