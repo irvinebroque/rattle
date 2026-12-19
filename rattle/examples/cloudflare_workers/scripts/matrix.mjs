@@ -1,8 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { missing, runFiles } from "./platform.mjs";
 import { checkSocket } from "./socket.mjs";
+import { fingerprint, seed, snapshot } from "./fixture.mjs";
+
+const fixtures = process.env.WORKER_FIXTURES === "1" ? [] : null;
 
 if (process.argv[2] === "execute") {
   const module = new WebAssembly.Module(readFileSync("program.wasm"));
@@ -15,6 +18,7 @@ if (process.argv[2] === "execute") {
   process.exitCode = result.status;
 } else {
   const rows = [];
+  if (fixtures) mkdirSync("/out/suite");
   const selected = new Set(process.argv.slice(2));
   for (const suite of ["first_programs", "programs"]) {
     const root = `/rattle/tests/${suite}`;
@@ -49,17 +53,7 @@ if (process.argv[2] === "execute") {
     }
   }
   writeFileSync("/out/compatibility.json", JSON.stringify(rows, null, 2) + "\n");
-}
-
-function seed(name) {
-  const out = Buffer.alloc(9001, 91);
-  if (name === "cp" || name === "named") return { in: Buffer.alloc(8193, 42), out };
-  if (["save", "replace", "durable"].includes(name)) return { out };
-  return {};
-}
-
-function snapshot(files) {
-  return JSON.stringify(Object.keys(files).sort().map((name) => [name, Buffer.from(files[name]).toString("base64")]));
+  if (fixtures) writeFileSync("/out/suite/fixtures.json", JSON.stringify(fixtures, null, 2) + "\n");
 }
 
 function probe(dir, cwd) {
@@ -104,6 +98,14 @@ function probe(dir, cwd) {
   const native = spawnSync("./program.verdict", args, { ...options, env: variables });
   const files = Object.fromEntries(readdirSync(cwd).filter((path) => !original.has(path))
     .map((path) => [path, readFileSync(`${cwd}/${path}`)]));
+  if (fixtures) {
+    if (native.error) throw native.error;
+    const program = dir.slice("/rattle/tests/".length);
+    const file = program.replaceAll("/", "__") + ".wasm";
+    writeFileSync(`/out/suite/${file}`, wasm, { flag: "wx" });
+    fixtures.push({ program, file, args, variables, stdin: options.input.toString("base64"),
+      status: native.status, digest: native.signal ? null : fingerprint(native.stdout, native.stderr, files) });
+  }
   const checkSocket = dir.endsWith("/programs/allowing/system");
   const actual = spawnSync(process.execPath, [import.meta.filename, "execute", name, JSON.stringify({ args, variables, checkSocket })], options);
   if (actual.error || native.error) return { bytes, result: "runtime", detail: actual.error?.code || native.error.code };

@@ -5,10 +5,12 @@ usage() {
   echo 'The Emscripten target packages the checked Wasm guest with platform.mjs and platform.wasm.'
   echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
   echo 'Use rattle matrix to compare the upstream program suites with Linux.'
+  echo 'Use rattle matrix --worker-fixtures to also build the Workers replay suite.'
   echo 'Use rattle matrix --out-dir DIR SUITE/PROGRAM ... for a separate compatibility-probe.json.'
 }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 matrix=0
+fixtures=0
 runtime=${3:-}
 if [[ ${1:-} == matrix ]]; then matrix=1; shift
 elif [[ ${1:-} == build && ${2:-} == --target && ( $runtime == wasm32 || $runtime == wasm32-unknown-emscripten ) ]]; then shift 3
@@ -19,12 +21,14 @@ out=$PWD
 while [[ $# -gt 0 ]]; do
   case $1 in
     --native) native=1; shift ;;
+    --worker-fixtures) fixtures=1; shift ;;
     --memory-mib) memory=${2:?Missing memory limit}; shift 2 ;;
     --out-dir) out=${2:?Missing output directory}; shift 2 ;;
     -*) usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
+if [[ $fixtures == 1 && ( $matrix != 1 || $# != 0 ) ]]; then usage >&2; exit 2; fi
 if [[ $# -eq 0 && $matrix == 0 ]]; then usage >&2; exit 2; fi
 rattle=$(cd "$(dirname "$0")/../rattle" && pwd)
 worker=$rattle/examples/cloudflare_workers
@@ -99,7 +103,13 @@ tar -xzf .tools/wasm-src.tgz -C "$stage/wasm-src" --strip-components=1 \
   mikamika06-rattle-wasm-fda055a/src
 
 if [[ $matrix == 1 ]]; then
-  bash scripts/container.sh "$stage" -c 'node /project/scripts/matrix.mjs "$@"' matrix "$@"
+  bash scripts/container.sh "$stage" -c 'export WORKER_FIXTURES=$1; shift; node /project/scripts/matrix.mjs "$@"' matrix "$fixtures" "$@"
+  if [[ $fixtures == 1 ]]; then
+    mkdir -p "$out/suite"
+    cp "$stage/out/suite/"* "$out/suite/"
+    mv "$stage/out/compatibility.json" "$out/compatibility.json"
+    exit 0
+  fi
   if [[ $# == 0 ]]; then mv "$stage/out/compatibility.json" build/
   else mv "$stage/out/compatibility.json" "$out/compatibility-probe.json"; fi
   exit 0

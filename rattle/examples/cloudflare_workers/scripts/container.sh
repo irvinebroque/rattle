@@ -5,7 +5,7 @@ shift
 rattle=$(cd ../.. && pwd)
 docker run --rm --platform linux/amd64 --network none --read-only \
   --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
-  --tmpfs /tmp:exec,size=1536m --memory=6g \
+  --tmpfs /tmp:exec,size=1536m --memory=6g --ulimit core=0 \
   --mount "type=bind,source=$stage,target=/project/.tools,readonly" \
   --mount "type=bind,source=$rattle/compiler,target=/rattle/compiler,readonly" \
   --mount "type=bind,source=$rattle/tests,target=/rattle/tests,readonly" \

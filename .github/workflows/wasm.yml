@@ -16,7 +16,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compare checked upstream programs with x86-64 Linux
-        run: bin/rattle matrix
+        run: bin/rattle matrix --worker-fixtures --out-dir rattle/examples/cloudflare_workers/build
       - name: Check that the dashboard reports this run
         run: git diff --exit-code -- rattle/examples/cloudflare_workers/build/compatibility.json
       - name: Publish the compatibility summary
@@ -32,6 +32,11 @@ jobs:
         with:
           name: upstream-compatibility
           path: rattle/examples/cloudflare_workers/build/compatibility.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: workers-replay
+          path: rattle/examples/cloudflare_workers/build/suite
           if-no-files-found: error
 
   verify:
