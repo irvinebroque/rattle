@@ -4,11 +4,12 @@ import { once } from "node:events";
 import { linkSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { bindPlatform } from "/out/platform.mjs";
-import { stream } from "../src/streams.ts";
+import { bindStreams } from "../src/streams.ts";
 import { run } from "../src/runtime.ts";
 
 const load = (name) => new WebAssembly.Module(readFileSync(`/out/${name}.wasm`));
 const { copy, runFiles } = bindPlatform(load("platform"));
+const stream = bindStreams(runFiles);
 const cp = load("cp");
 const frames = load("frames");
 for (const mode of ["create", "truncate", "alias", "missing"]) {

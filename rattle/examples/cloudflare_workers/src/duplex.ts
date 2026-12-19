@@ -1,4 +1,5 @@
-import { stream, StreamLimit } from "./streams";
+import { stream } from "./files";
+import { StreamLimit } from "./streams";
 
 export function firstLine(module: WebAssembly.Module, ctx: ExecutionContext, limit: number) {
   const { 0: client, 1: socket } = new WebSocketPair();

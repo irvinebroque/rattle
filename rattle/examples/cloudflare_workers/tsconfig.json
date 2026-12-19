@@ -10,7 +10,7 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "lib": ["ES2024"],
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
   "include": ["src", "cloudflare.config.ts", ".cloudflare/types"]
 }

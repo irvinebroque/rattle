@@ -1,5 +1,5 @@
-import { copy, replace } from "./files";
-import { ProgramExit, stream } from "./streams";
+import { copy, replace, stream } from "./files";
+import { ProgramExit } from "./streams";
 
 export async function checkHost(cat: WebAssembly.Module, head: WebAssembly.Module, cp: WebAssembly.Module) {
   const encode = (text: string) => new TextEncoder().encode(text);

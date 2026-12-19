@@ -17,6 +17,36 @@ async function previewUrl() {
 
 const url = process.env.RATTLE_WORKER_URL || (await previewUrl());
 
+test("the TCP service echoes the guest greeting before we report delivery", async () => {
+  assert.equal((await send({}, "/api/network")).status, 405);
+  const response = await send({ method: "POST" }, "/api/network");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    received: "hello\n", stdout: "line\n", exit: 42,
+    calls: ["read", "write", "socket", "connect", "sendto", "close", "nanosleep"],
+  });
+});
+
+test("replay every emitted upstream program in Workers against Linux", async () => {
+  const endpoint = "/api/compatibility/workers";
+  assert.equal((await send({}, endpoint)).status, 405);
+  assert.equal((await send({ method: "POST" }, `${endpoint}?start=-1`)).status, 400);
+  const snapshot = JSON.parse(readFileSync("build/compatibility.json")).filter(row => row.bytes);
+  const results = [];
+  let start = 0;
+  do {
+    const response = await send({ method: "POST" }, `${endpoint}?start=${start}`);
+    assert.equal(response.status, 200, `batch ${start}`);
+    const { rows, total, next } = await response.json();
+    assert.equal(total, snapshot.length);
+    results.push(...rows);
+    assert.ok(next === null || next === results.length && next > start);
+    start = next;
+  } while (start !== null);
+  assert.deepEqual(results.map(row => row.program), snapshot.map(row => row.program));
+  assert.deepEqual(results.filter((row, index) => row.result !== snapshot[index].result), []);
+});
+
 test("the dashboard covers every upstream entry point and serves the current snapshot", async () => {
   const rows = await (await send({}, "/api/compatibility")).json();
   const expected = ["first_programs", "programs"].flatMap((suite) =>
@@ -209,6 +239,41 @@ test("cp isolates requests and copies across multiple file reads", async () => {
     const bytes = Buffer.alloc(size, size % 251);
     assert.deepEqual(await call("cp", bytes), bytes);
   }));
+});
+
+test("editions persists published revisions, isolates notebooks and never publishes an unsynced draft", async () => {
+  const key = crypto.randomUUID();
+  const headers = { "X-Notebook": key };
+  const read = async (suffix = "", notebook = key) => (await send({ headers: { "X-Notebook": notebook } }, `/api/editions${suffix}`)).json();
+  const publish = (version, body, suffix = "") => send({ method: "POST", headers: { ...headers, "If-Match": `"${version}"` }, body }, `/api/editions${suffix}`);
+  assert.equal((await send({}, "/api/editions")).status, 400);
+  assert.equal((await read()).latest, 0);
+  const text = "first 🦀\n".repeat(900);
+  const first = await publish(0, text);
+  assert.equal(first.status, 201, await first.clone().text());
+  const commit = await first.json();
+  assert.deepEqual(commit.trace.map(entry => entry.program), ["save", "cp/named", "replace/durable"]);
+  assert.equal(commit.trace.at(-1).calls.at(-1), "renameat2");
+  assert.equal((await read()).text, text);
+  assert.equal((await read("", crypto.randomUUID())).latest, 0);
+  const failure = await publish(1, "discard this", "?fault=sync");
+  assert.equal(failure.status, 422);
+  assert.deepEqual((await failure.json()).trace.at(-1).calls, ["openat", "clock_gettime", "ftruncate", "fsync", "close"]);
+  assert.equal((await read()).text, text);
+  const race = await Promise.all([publish(1, "second"), publish(1, "other")]);
+  assert.deepEqual(race.map(response => response.status).sort(), [201, 409]);
+  assert.equal((await read()).text, race[0].status === 201 ? "second" : "other");
+  assert.deepEqual((await read()).revisions, [2, 1]);
+  assert.equal((await read("?revision=1")).text, text);
+  assert.equal((await publish(2, Buffer.alloc(16385))).status, 413);
+  assert.equal((await publish(2, Buffer.of(255))).status, 400);
+  for (let version = 2; version < 13; version++) {
+    assert.equal((await publish(version, `revision ${version + 1}`)).status, 201);
+  }
+  assert.deepEqual((await read()).revisions, Array.from({ length: 12 }, (_, index) => 13 - index));
+  assert.equal((await send({ headers }, "/api/editions?revision=1")).status, 404);
+  assert.equal((await publish(13, "")).status, 201);
+  assert.equal((await read()).text, "");
 });
 
 test("the durable demo origin serves two Rattle frames without accepting a caller URL", async () => {

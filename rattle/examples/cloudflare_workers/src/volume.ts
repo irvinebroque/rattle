@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import cp from "../build/cp.wasm";
-import { copy } from "./files";
+import { runFiles } from "./files";
+import { onVolume } from "./mount";
 
 async function packet(text: string) {
   const compressed = new Response(text).body!.pipeThrough(new CompressionStream("deflate"));
@@ -9,23 +10,20 @@ async function packet(text: string) {
 }
 
 export class RattleVolume extends DurableObject {
-  private async store(input: Uint8Array) {
-    if (input.length > 65536) throw new Error("The fixture exceeds the 64 KiB volume limit.");
-    const files = this.ctx.storage.kv;
-    const result = await copy(cp, input, { existing: files.get<Uint8Array>("out") });
-    if (result.status || !result.output) throw new Error("cp failed. Keeping the previous file.");
-    this.ctx.storage.transactionSync(() => {
-      files.put("in", input);
-      files.put("out", result.output);
-    });
-    return result.output;
-  }
-
   async fixture() {
-    const saved = this.ctx.storage.kv.get<Uint8Array>("out");
-    if (saved) return saved;
-    const first = await packet("This file passed through Rattle cp.\n");
-    const second = await packet("Rattle checked both zlib frames.\n");
-    return this.store(new Uint8Array(await new Blob([...first, ...second]).arrayBuffer()));
+    return this.ctx.blockConcurrencyWhile(() => onVolume(this.ctx.storage, async volume => {
+      const { root, fs } = volume;
+      if (!fs.existsSync(`${root}/out`)) {
+        const first = await packet("This file passed through Rattle cp.\n");
+        const second = await packet("Rattle checked both zlib frames.\n");
+        const input = new Uint8Array(await new Blob([...first, ...second]).arrayBuffer());
+        const result = await runFiles(cp, { mount: volume, files: { in: input } });
+        if (result.status) {
+          fs.rmSync(`${root}/out`, { force: true });
+          throw new Error("Rattle could not copy the fixture to SQLite.");
+        }
+      }
+      return new Uint8Array(fs.readFileSync(`${root}/out`) as Uint8Array);
+    }));
   }
 }

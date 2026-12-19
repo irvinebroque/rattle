@@ -18,7 +18,7 @@ jobs:
       - name: Compare checked upstream programs with x86-64 Linux
         run: bin/rattle matrix --worker-fixtures --out-dir rattle/examples/cloudflare_workers/build
       - name: Check that the dashboard reports this run
-        run: git diff --exit-code -- rattle/examples/cloudflare_workers/build/compatibility.json
+        run: git diff --exit-code -- rattle/examples/cloudflare_workers/build/compatibility.json rattle/examples/cloudflare_workers/build/suite
       - name: Publish the compatibility summary
         run: |
           node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"

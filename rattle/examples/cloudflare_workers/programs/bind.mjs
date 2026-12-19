@@ -1,5 +1,37 @@
-import { fsyncSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import * as nodeFS from "node:fs";
 import { Buffer } from "node:buffer";
+
+export class PlatformOutputLimit extends Error {}
+
+function connectStreams(host, io) {
+  const input = host.FS.getStream(0);
+  const output = host.FS.getStream(1);
+  let incoming, outgoing;
+  input.stream_ops = { ...input.stream_ops, read(stream, buffer, offset, length) {
+    const chunk = incoming.subarray(0, length);
+    buffer.set(chunk, offset);
+    return chunk.length;
+  } };
+  output.stream_ops = { ...output.stream_ops, write(stream, buffer, offset, length) {
+    outgoing = new Uint8Array(buffer.subarray(offset, offset + Math.min(length, io.partialWrite ?? length)));
+    return outgoing.length;
+  } };
+  return {
+    async read(fd, pointer, size) {
+      if (fd !== 0n) return host._sys_read(fd, pointer, size);
+      incoming = await io.read(Number(size));
+      const count = incoming === null ? -4n : host._sys_read(fd, pointer, size);
+      io.observe?.("read", Number(size), Number(count));
+      return count;
+    },
+    async write(fd, pointer, size) {
+      const count = host._sys_write(fd, pointer, size);
+      if (fd === 1n && count > 0n) await io.write(outgoing);
+      io.observe?.("write", Number(size), Number(count));
+      return count;
+    },
+  };
+}
 
 export function initialize(exports, { args = [], variables = {} }) {
   if (!exports.rattle_inputs) return;
@@ -46,16 +78,18 @@ export function bindPlatform(compiled) {
       },
     });
     const { FS, NODEFS } = host;
+    const filesystem = options.mount?.fs ?? nodeFS;
+    host.usePlatform(options.mount?.fs, options.network);
     host.loopbackPort = options.loopbackPort;
-    const root = mkdtempSync("/tmp/rattle-");
+    const root = options.mount?.root ?? nodeFS.mkdtempSync("/tmp/rattle-");
     try {
       for (const [name, data] of Object.entries(options.files ?? {})) {
         if (!name || name === "." || name === ".." || /[\/\\\0]/.test(name)) throw new Error(`Expected a single filename: ${name}`);
-        writeFileSync(`${root}/${name}`, data);
+        filesystem.writeFileSync(`${root}/${name}`, data);
       }
       NODEFS.stream_ops.fsync = (stream) => NODEFS.tryFSOperation(() => {
-        fsyncSync(stream.nfd);
-        options.onSync?.(readFileSync(`${root}/${stream.node.name}`));
+        filesystem.fsyncSync(stream.nfd);
+        options.onSync?.(filesystem.readFileSync(`${root}/${stream.node.name}`));
         return 0;
       });
       FS.mkdir("/work");
@@ -73,23 +107,55 @@ export function bindPlatform(compiled) {
       FS.chdir(options.alias ? "/tmp" : "/work");
       const calls = [];
       let truncated = false;
+      let read = 0;
+      let writes = 0;
+      let written = 0;
       const sys = {};
+      const streams = options.stream && connectStreams(host, options.stream);
       for (const { module, name } of WebAssembly.Module.imports(program)) {
         if (module !== "sys") continue;
+        if (streams && (name === "read" || name === "write")) {
+          sys[name] = new WebAssembly.Suspending(streams[name]);
+          continue;
+        }
         const invoke = host[`_sys_${name}`];
         const call = (...args) => {
           if (calls.length < 64) calls.push(name);
           if (options.chunk && (name === "read" || name === "write") && args[2] > options.chunk) args[2] = BigInt(options.chunk);
+          if (name === "write" && args[0] === 1n && written + Number(args[2]) > options.outputLimit) {
+            throw new PlatformOutputLimit("Rattle stdout exceeds the output limit.");
+          }
           const result = invoke(...args);
+          if (name === "read" && args[0] === 0n && result > 0n) read += Number(result);
+          if (name === "write" && args[0] === 1n && result > 0n) {
+            writes++;
+            written += Number(result);
+          }
           if (name === "ftruncate" && result === 0n) truncated = true;
           return result;
         };
-        sys[name] = ["connect", "nanosleep", "fsync"].includes(name) ? new WebAssembly.Suspending(call) : call;
+        if (name === "fsync" && options.mount?.sync) {
+          sys[name] = new WebAssembly.Suspending(async (...args) => {
+            const result = await call(...args);
+            if (result !== 0n) return result;
+            try {
+              await options.mount.sync();
+              return 0n;
+            } catch {
+              return -5n;
+            }
+          });
+        } else {
+          sys[name] = ["connect", "nanosleep", "fsync"].includes(name) ? new WebAssembly.Suspending(call) : call;
+        }
       }
       const instance = new WebAssembly.Instance(program, {
         sys,
         rattle: {
-          abort(kind) { throw new Error(`Rattle aborted (${kind}).`); },
+          abort(kind) {
+            if (kind === 2 && options.stream) options.stream.heapLimit();
+            throw new Error(`Rattle aborted (${kind}).`);
+          },
           trap() { throw new Error("Rattle reached an unsupported operation."); },
           remainder: (left, right) => left % right,
         },
@@ -97,13 +163,14 @@ export function bindPlatform(compiled) {
       host.guest = instance.exports.memory;
       initialize(instance.exports, options);
       const status = await WebAssembly.promising(instance.exports._start)();
-      const files = Object.fromEntries(readdirSync(root).map((name) => [name, new Uint8Array(readFileSync(`${root}/${name}`))]));
-      return { status, files, calls, truncated, output: FS.readFile("/stdout"), stderr: FS.readFile("/stderr") };
+      const files = options.mount ? {} : Object.fromEntries(nodeFS.readdirSync(root).map((name) => [name, new Uint8Array(nodeFS.readFileSync(`${root}/${name}`))]));
+      const memory = host.guest.buffer.byteLength;
+      return { status, files, calls, truncated, read, writes, memory, output: FS.readFile("/stdout"), stderr: FS.readFile("/stderr") };
     } finally {
       try {
         for (const stream of FS.streams) if (stream) FS.close(stream);
       } finally {
-        rmSync(root, { recursive: true, force: true });
+        if (!options.mount) nodeFS.rmSync(root, { recursive: true, force: true });
       }
     }
   }

@@ -6,12 +6,13 @@ import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { deflateSync } from "node:zlib";
 import { copy, missing, runFiles } from "../scripts/platform.mjs";
-import { stream, StreamLimit } from "../src/streams.ts";
+import { bindStreams, StreamLimit } from "../src/streams.ts";
 import { run } from "../src/runtime.ts";
 import { frameOrigin } from "../src/origin.ts";
 
 const load = (name) => new WebAssembly.Module(readFileSync(`build/${name}.wasm`));
 const cat = load("cat");
+const stream = bindStreams(runFiles);
 const head = load("head");
 const cp = load("cp");
 const durable = load("durable");

@@ -10,12 +10,16 @@ import rust from "../build/rust.wasm";
 import stdio from "../build/stdio.wasm";
 import cp from "../build/cp.wasm";
 import frames from "../build/frames.wasm";
-import { copy, replace } from "./files";
+import { copy, PlatformOutputLimit, replace, runFiles, stream } from "./files";
 import { frameOrigin } from "./origin";
 import { checkHost } from "./checks";
 import { firstLine } from "./duplex";
 import { sceneSocket } from "./scene";
-import { ProgramExit, stream, StreamLimit } from "./streams";
+import { editions } from "./editions";
+import { replay } from "./replay";
+import { network } from "./network";
+import { readInput } from "./input";
+import { ProgramExit, StreamLimit } from "./streams";
 import { checksum } from "./baseline.js";
 import { emscripten, OutputLimit, run } from "./runtime";
 import { catalog } from "./catalog";
@@ -28,6 +32,8 @@ import controls from "./web/scene.js?raw";
 
 export { RattleVolume } from "./volume";
 export { RayTracer } from "./scene";
+export { Editions } from "./editions";
+export { Greeting } from "./network";
 
 const maxBytes = 65536;
 const frame = { width: 1280, height: 800 };
@@ -57,21 +63,6 @@ function asset([body, type]: string[], method: string, path: string) {
   });
 }
 
-async function readInput(request: Request, limit: number) {
-  const length = Number(request.headers.get("Content-Length"));
-  if (length > limit) return null;
-  const buffer = new Uint8Array(limit);
-  let used = 0;
-  if (request.body) {
-    for await (const chunk of request.body) {
-      if (used + chunk.length > limit) return null;
-      buffer.set(chunk, used);
-      used += chunk.length;
-    }
-  }
-  return buffer.subarray(0, used);
-}
-
 function reference(engine: string, input: Uint8Array) {
   let value: number;
   let memory = 0;
@@ -89,12 +80,13 @@ function reference(engine: string, input: Uint8Array) {
   return { status: 0, read: input.length, output, memory, writes: 0 };
 }
 
-function execute(name: Program, engine: string, input: Uint8Array, hd: boolean) {
+async function execute(name: Program, engine: string, input: Uint8Array, hd: boolean) {
   if (hd) input = Uint8Array.of(input[0] ?? 36, 2);
   const capacity = { cat: input.length, head: input.length, adler32: 4, inflate: maxBytes, scene: hd ? frame.width * frame.height * 3 : 48000 }[
     name
   ];
-  const result = engine === "emscripten" ? emscripten(stdio, input)
+  const result = engine === "platform" ? await runFiles(programs[name], { stdin: input, outputLimit: capacity })
+    : engine === "emscripten" ? emscripten(stdio, input)
     : engine === "rattle-emscripten" ? run(programs[name], input, capacity, stdio)
     : engine === "rattle" ? run(programs[name], input, capacity) : reference(engine, input);
   const { status, output, writes, read, memory } = result;
@@ -119,7 +111,8 @@ function execute(name: Program, engine: string, input: Uint8Array, hd: boolean) 
       "X-Content-Type-Options": "nosniff",
       "X-Engine": engine,
       ...(engine !== "js" && { "X-Wasm-Memory": String(memory) }),
-      ...(engine === "rattle" && { "X-Rattle-Writes": String(writes), "X-Rattle-Program": name }),
+      ...(engine === "platform" && { "X-Rattle-IO": "Emscripten" }),
+      ...(["platform", "rattle"].includes(engine) && { "X-Rattle-Writes": String(writes), "X-Rattle-Program": name }),
     },
   });
 }
@@ -128,6 +121,9 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === "/api/editions") return editions(request, ctx);
+    if (path === "/api/compatibility/workers") return replay(request);
+    if (path === "/api/network") return network(request, ctx);
     if (path === "/scene.wasm" && (request.method === "GET" || request.method === "HEAD")) {
       const bytes = Buffer.from(sceneUrl.slice(sceneUrl.indexOf(",") + 1), "base64");
       return new Response(request.method === "HEAD" ? null : bytes, {
@@ -207,7 +203,7 @@ export default {
           "X-Rattle-Calls": result.calls.join(","),
         } });
       }
-      return execute(name, route?.[2] ?? "rattle", input, name === "scene" && url.searchParams.get("format") === "png");
+      return await execute(name, route?.[2] ?? "platform", input, name === "scene" && url.searchParams.get("format") === "png");
     } catch (error) {
       if (proxy) {
         console.warn({ program: "proxy", failure: error instanceof Error ? error.name : "origin" });
@@ -218,7 +214,7 @@ export default {
       if (live === "inflate" && error instanceof ProgramExit && error.status === 3)
         return new Response("Frame limit exceeded. Send up to 16 members of at most 4096 compressed bytes each.\n", { status: 413 });
       if (error instanceof StreamLimit) return new Response(`${error.message} Send a shorter stream.\n`, { status: 413 });
-      if (error instanceof OutputLimit)
+      if (error instanceof OutputLimit || error instanceof PlatformOutputLimit)
         return new Response("Output exceeds 65,536 bytes. Compress a smaller payload.\n", { status: 413 });
       console.error({ program: live ?? (replacing ? "replace/durable" : path === "/api/cp" ? "cp" : name), error: error instanceof Error ? error.message : String(error) });
       return new Response("The program failed. Retry with a smaller input or report the CF-Ray ID.\n", {
