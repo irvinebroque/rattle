@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { onVolume, root } from "./mount";
-import * as fs from "worker-fs-mount/fs-sync";
+import { fs, onVolume, root } from "./mount";
 import { Buffer } from "node:buffer";
 import save from "../build/suite/programs__save.wasm";
 import named from "../build/suite/programs__cp__named.wasm";

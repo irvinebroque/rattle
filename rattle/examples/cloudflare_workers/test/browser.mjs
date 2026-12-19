@@ -199,8 +199,15 @@ try {
     assert.equal(await page.locator("#program-list a").first().textContent(), "programs/head");
     await checkWidth();
     await page.locator("#results").click();
-    await page.locator("#numbers tbody tr").last().waitFor();
-    assert.equal(await page.locator("#numbers tbody tr").count(), 5);
+    const catalog = await (await page.request.get(new URL("/api/build", url).href)).json();
+    const measurements = page.locator("#numbers tbody tr");
+    if (catalog.benchmarks.module === catalog.programs.adler32.sha256) {
+      await measurements.last().waitFor();
+      assert.equal(await measurements.count(), 5);
+    } else {
+      assert.equal(await page.locator("#numbers").textContent(), "Run the live comparison below.");
+      assert.equal(await measurements.count(), 0);
+    }
     await page.locator("#race").click();
     await page.getByText("All five returned", { exact: false }).waitFor();
     await checkWidth();

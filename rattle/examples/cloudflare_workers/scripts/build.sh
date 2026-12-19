@@ -21,12 +21,13 @@ if ../../../bin/rattle build --target wasm32 --out-dir "$stage/bad" programs/fus
   echo 'The emitter accepted a fused multiply-add. Refusing to publish modules.' >&2
   exit 1
 fi
-if [[ -f $stage/bad/fused.wasm ]] || ! grep -q 'rounds MulAdd twice' "$stage/fused"; then
+if [[ -f $stage/bad/fused.wasm ]] || ! grep -q 'unsupported expression MulAdd' "$stage/fused"; then
   cat "$stage/fused" >&2
   exit 1
 fi
-echo 'Rejected the double-rounding counterexample before publishing Wasm.'
-../../../bin/rattle build --target wasm32-unknown-emscripten --native --out-dir "$stage/out" \
+echo 'Rejected unsupported fused multiply-add before publishing Wasm.'
+cp build/platform.{mjs,wasm} "$stage/out/"
+../../../bin/rattle build --target wasm32 --native --out-dir "$stage/out" \
   "$stage/adler32" ../../tests/programs/cat ../../tests/programs/head ../../tests/programs/cp "$stage/inflate" programs/scene.rt \
   ../../tests/programs/replace/durable
 ../../../bin/rattle build --target wasm32 --native --memory-mib 16 --out-dir "$stage/out" "$stage/frames"

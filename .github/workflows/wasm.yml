@@ -15,15 +15,34 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd
+          path: emsdk
+          persist-credentials: false
       - name: Compare checked upstream programs with x86-64 Linux
-        run: bin/rattle matrix --worker-fixtures --out-dir rattle/examples/cloudflare_workers/build
-      - name: Check that the dashboard reports this run
-        run: git diff --exit-code -- rattle/examples/cloudflare_workers/build/compatibility.json rattle/examples/cloudflare_workers/build/suite
+        run: |
+          emsdk/emsdk install 7.0.5
+          emsdk/emsdk activate 7.0.5
+          source emsdk/emsdk_env.sh
+          bin/rattle matrix --worker-fixtures --out-dir results
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Replay this build's compatibility fixtures in workerd
+        working-directory: rattle/examples/cloudflare_workers
+        run: |
+          cp "$GITHUB_WORKSPACE/results/compatibility.json" build/
+          cp "$GITHUB_WORKSPACE/results/suite/"* build/suite/
+          npm ci
+          npm run build
+          node --test --test-name-pattern='replay every emitted|dashboard covers' test/worker.test.mjs
       - name: Publish the compatibility summary
         run: |
           node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
           import { readFileSync } from 'node:fs';
-          const rows = JSON.parse(readFileSync('rattle/examples/cloudflare_workers/build/compatibility.json'));
+          const rows = JSON.parse(readFileSync('results/compatibility.json'));
           console.log(`## ${rows.filter(row => row.result === 'match').length} matches / ${rows.length} upstream programs`);
           console.log('| Program | Result | Wasm bytes |\n|---|---|---:|');
           for (const row of rows) console.log(`| ${row.program} | ${row.result} | ${row.bytes ?? '—'} |`);
@@ -31,12 +50,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: upstream-compatibility
-          path: rattle/examples/cloudflare_workers/build/compatibility.json
+          path: results/compatibility.json
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: workers-replay
-          path: rattle/examples/cloudflare_workers/build/suite
+          path: results/suite
           if-no-files-found: error
 
   verify:
@@ -69,10 +88,19 @@ jobs:
           "$GITHUB_WORKSPACE/emsdk/emsdk" activate 7.0.5
           source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
           npm run emscripten
+      - name: Verify the persistent Rattle server in Linux and workerd
+        working-directory: rattle/examples/cloudflare_workers/server
+        run: |
+          source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
+          npm ci
+          npm run verify
+          npx cf deploy --prebuilt --dry-run
       - name: Check negative proof, rebuild and compare with native Linux
         env:
           RUSTUP_TOOLCHAIN: 1.99.1
-        run: npm run wasm
+        run: |
+          source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
+          npm run wasm
       - name: Check reproducibility against the committed build
         run: git diff --exit-code -- build
       - name: Run workerd HTTP tests

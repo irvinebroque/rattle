@@ -3,6 +3,8 @@ set -euo pipefail
 
 sdk=/project/.tools/sdk
 compiler=$sdk/bin/rattle
+runner=()
+if [[ -x /project/.tools/qemu-x86_64 ]]; then runner=(/project/.tools/qemu-x86_64); fi
 native=$1
 shift
 
@@ -33,7 +35,7 @@ prove() {
     esac
   done < "$sdk/toolchain/steps/$step.args"
   echo "$name: rattle $step ${*:2}" >&2
-  (cd "$sdk/toolchain/root" && "$compiler" "${args[@]}" "${@:2}")
+  (cd "$sdk/toolchain/root" && "${runner[@]}" "$compiler" "${args[@]}" "${@:2}")
 }
 
 for name in "$@"; do
@@ -49,14 +51,17 @@ for name in "$@"; do
   mv program.verdict program.mir
   if [[ ! -x /tmp/emit ]]; then
     echo 'Building the unproved Wasm emitter' >&2
-    bash /project/scripts/emit.sh
+    (source /project/scripts/emit.sh)
   fi
-  /tmp/emit
+  "${runner[@]}" /tmp/emit
+  if [[ -n ${MATRIX_CRATE:-} ]]; then
+    bash /rattle/compiler/backend/codegen/emscripten/standalone.sh program 67108864
+  fi
   if [[ $native == 1 ]]; then
     prove verdict
     if [[ -n ${MATRIX_CRATE:-} ]]; then continue; fi
     cp program.verdict "/out/$name.native"
   fi
   cp program.mir "/out/$name.mir"
-  cp program.wasm "/out/$name.wasm"
+  cp program.c "/out/$name.c"
 done

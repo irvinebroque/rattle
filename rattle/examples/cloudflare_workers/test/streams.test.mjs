@@ -21,12 +21,12 @@ const source = (...chunks) => ReadableStream.from(chunks.map((chunk) => Buffer.f
 const limit = 65536;
 
 test("the published modules request only the host functions their contracts need", () => {
-  const hooks = ["rattle.abort", "rattle.remainder", "rattle.trap"];
   for (const name of ["cat", "head", "cp", "adler32", "inflate", "frames", "scene", "durable"]) {
     const program = load(name);
     const expected = name === "durable"
-      ? [...hooks, "sys.openat", "sys.clock_gettime", "sys.ftruncate", "sys.fsync", "sys.close", "sys.renameat2"]
-      : [...hooks, "sys.read", "sys.write"];
+      ? ["sys.openat", "sys.clock_gettime", "sys.ftruncate", "sys.fsync", "sys.close", "sys.renameat2"]
+      : ["sys.read", "sys.write"];
+    if (name !== "cat" && name !== "adler32") expected.push("rattle.abort");
     assert.deepEqual(missing(program), []);
     if (name === "cp") expected.push("sys.close", "sys.fstat", "sys.ftruncate", "sys.openat");
     if (name === "head" || name === "scene") expected.push("sys.report");

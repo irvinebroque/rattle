@@ -10,7 +10,7 @@ for name in ${library//,/ }; do
 done
 
 cd "$sources"
-"$sdk/bin/rattle" build --unproved --threads 3 --crate-name emit --output /tmp/emit \
+"${runner[@]}" "$sdk/bin/rattle" build --unproved --threads 3 --crate-name emit --output /tmp/emit \
   --library-crates "$library" "${crates[@]}" \
   std_lemmas=lemmas/std/src/lib.rt,core,std \
   goal_lemmas=lemmas/goals/src/lib.rt,core,std,std_lemmas \
@@ -22,5 +22,4 @@ cd "$sources"
   object=backend/object/src/lib.rt,core,std,limits,base,encoding,pool,goal_lemmas,std_lemmas \
   mir=mir/src/lib.rt,core,std,limits,base,stack,encoding,goal_lemmas,std_lemmas \
   layout=backend/abi/layout/src/lib.rt,core,std,limits,base,stack,mir,goal_lemmas,std_lemmas \
-  rattle_wasm=/project/.tools/wasm-src/src/lib.rs,core,std,base,limits,mir,layout \
-  emit=/project/scripts/emit.rs,core,std,base,limits,encoding,mir,object,rattle_wasm
+  emit=backend/codegen/emscripten/main.rs,core,std,base,limits,encoding,mir,object,layout

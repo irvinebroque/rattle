@@ -1,5 +1,7 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
+[Build and test the persistent TCP server](server/README.md). It uses the fork’s [in-tree backend](../../compiler/backend/codegen/emscripten), JSPI, and SQLite storage in one Durable Object. The playground below is a separate application with a precompiled compatibility snapshot.
+
 [Open the playground](https://rattle-wasm-echo.roundtrip.workers.dev/) · [Publish a revision](https://rattle-wasm-echo.roundtrip.workers.dev/#editions) · [Check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility) · [Build checks](../../../.github/workflows/wasm.yml)
 
 The playground runs eight precompiled Rattle programs on Workers through Emscripten. It sends input bytes, never source code. Each run gets fresh Wasm memory and I/O state. The notebook shares files across runs through a SQLite-backed Durable Object.
@@ -11,13 +13,13 @@ curl -sS --data-binary Wikipedia https://rattle-wasm-echo.roundtrip.workers.dev/
 
 ## Build a Rattle program
 
-From the repository root, use the fork’s [build driver](../../../bin/rattle). It wraps the pinned Linux compiler and Wasm emitter. It does not replace the upstream compiler or change its native targets.
+From the repository root, use the fork’s [build driver](../../../bin/rattle). It builds the emitter from this repository with the pinned Linux Rattle compiler. Activate Emscripten 7.0.5 first.
 
 ```sh
 export PATH="$PWD/bin:$PATH"
 rattle build --target wasm32 --out-dir dist rattle/tests/programs/head
 rattle build --target wasm32 --out-dir dist rattle/examples/cloudflare_workers/programs/scene.rt
-rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/tests/programs/replace/durable
+rattle build --target wasm32-unknown-emscripten --out-dir dist rattle/examples/cloudflare_workers/server/server.rt
 ```
 
 Pass a crate directory with `src/main.rt`, `proofs/` and `specs/`, or a standalone `.rt` file. A single invocation accepts several distinct crate names. You get `dist/<name>.wasm` and the checked `dist/<name>.mir`. Add `--native` for a separate Linux verdict, or `--memory-mib 16` to cap Wasm linear memory. Always check the exit status: a failed build leaves any previous outputs in place.
@@ -34,32 +36,13 @@ if (result.status !== 0) throw new Error(`head exited ${result.status}`);
 console.log(new TextDecoder().decode(result.output)); // first
 ```
 
-Use Bash, curl, shasum, zstd, tar and Docker with Linux amd64 and AVX2 support. Give Docker at least 6 GiB of memory and allow 6 GiB of free disk space. The first build downloads about 882 MiB into `.tools/`. On Apple Silicon, you can use Colima with Rosetta: `colima start --memory 8 --cpus 4 --vz-rosetta` and `export DOCKER_CONTEXT=colima`.
+Use Bash, curl, shasum, zstd, tar, an active Emscripten 7.0.5 SDK, and Docker with Linux amd64 support. Give Docker at least 6 GiB of memory and allow at least 6 GiB of free disk space for the Rattle compiler, library proofs and temporary build files.
 
 ## Use the Emscripten runtime
 
-`wasm32-unknown-emscripten` packages the same checked-MIR guest with `platform.mjs` and `platform.wasm`. It selects a runtime, not a different MIR layout or a new LLVM backend. You need Node 24 or later to package it. You only need `emcc` to rebuild the runtime.
+`wasm32-unknown-emscripten` links Rattle's program directly with Emscripten libc. It produces a matching `<name>.mjs` factory and `<name>.wasm` with JSPI support. See the [TCP Worker](server/worker.ts) for instantiation and the [server guide](server/README.md) for the runtime's supported operations.
 
-With `nodejs_compat` and JSPI, a Worker can import both modules directly:
-
-```js
-import durable from './dist/durable.wasm';
-import platform from './dist/platform.wasm';
-import { bindPlatform } from './dist/platform.mjs';
-
-const { runFiles } = bindPlatform(platform);
-export default {
-  async fetch() {
-    const files = { out: new TextEncoder().encode('previous contents') };
-    const result = await runFiles(durable, { files });
-    return Response.json({ exit: result.status, calls: result.calls, bytes: result.files.out.length });
-  },
-};
-```
-
-The [ABI adapter](programs/platform.c) translates 64-bit Linux arguments, buffers, `stat`, clock values and errors between two Wasm memories. Emscripten’s libc and generated runtime handle descriptors, streams, open modes, truncation and rename. The [binding](programs/bind.mjs) mounts a fresh `node:fs` directory through NODEFS. It grants traversal only on that virtual mount because Workers reports mode `0666` for the directory. It also connects NODEFS’s optional sync operation to `fsyncSync`. Neither change patches the SDK or Workers.
-
-Pass flat filenames and byte arrays in `files`. You can also pass `stdin`, `args` and `variables`. Each run returns `status`, `output`, `stderr`, final `files` and up to 64 call names. The runtime rejects missing imports, denies guest paths outside the mount and disables TCP connections by default. It does not implement arbitrary Linux programs or threads.
+The playground continues to use the standalone `wasm32` ABI with its own `build/platform.mjs` and `build/platform.wasm`. Its [ABI adapter](programs/platform.c) translates Linux arguments between two Wasm memories. The [playground host](programs/bind.mjs) supports stdin, files, arguments and environment variables. The [server](server) is built separately and has no dependency on these artifacts.
 
 ### See what the proof protects
 
@@ -180,9 +163,9 @@ Emscripten’s `-sNODERAWSOCKETS` handles the socket calls. The [network hook](s
 
 ## Upstream compatibility
 
-On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [CI snapshot](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. The difference filter compares outcome categories, not error messages.
+On the [dashboard](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), **Node** shows the [historical snapshot](build/compatibility.json). **Run on Workers** executes every emitted module on the Worker. It never substitutes Node results for missing runs. The [replay endpoint](src/replay.ts) accepts `POST /api/compatibility/workers?start=0` and returns five rows at a time. Follow `next` until it returns `null`. Each row compares the exit code and a digest of stdout, stderr, filenames and file bytes with native Linux. The difference filter compares outcome categories, not error messages.
 
-Run `npm run matrix -- --worker-fixtures --out-dir build` on x86-64 Linux to regenerate both the snapshot and [replay inputs](build/suite/fixtures.json), then `npm run build` to preview. CI repeats the sweep on each push to `main`, checks the committed outputs and attaches `upstream-compatibility` and `workers-replay`.
+Run `npm run matrix -- --worker-fixtures --out-dir build` with an active Emscripten 7.0.5 SDK on x86-64 Linux to regenerate both the snapshot and [replay inputs](build/suite/fixtures.json), then `npm run build` to preview. CI repeats the sweep on each push to `main`, checks the committed outputs and attaches `upstream-compatibility` and `workers-replay`.
 
 To rerun just one fixture without overwriting the full snapshot, use `npm run matrix -- --out-dir .tools first_programs/generic_search_tree`. Inspect `.tools/compatibility-probe.json` for the result. The runner stops if a source symlink points outside the mounted trees, rather than counting a missing file as a checker failure.
 
@@ -212,19 +195,18 @@ For a complete rebuild install Rust 1.99.1 with `wasm32-unknown-unknown` and `wa
 RUSTUP_TOOLCHAIN=1.99.1 npm run emscripten
 RUSTUP_TOOLCHAIN=1.99.1 npm run wasm
 npm run abi
-git diff --exit-code -- build
 npm test
 ```
 
 1. [The suite](scripts/build.sh) changes `cat`’s stdout descriptor from 1 to 0 in a temporary copy. It requires the checker to report `Writes 0` versus `Writes 1` and no Wasm output. The playground replays this diagnostic; the browser does not run a prover.
-2. [The compiler](scripts/compile.sh) runs `bodies`, `theorem`, then `verdict --mir`. [The emitter](scripts/emit.rs) decodes that whole-program verdict and refuses to emit a module when the backend reports an unsupported operation. Only the emitter itself uses `--unproved`.
+2. [The compiler](scripts/compile.sh) runs `bodies`, `theorem`, then `verdict --mir`. [The emitter](../../compiler/backend/codegen/emscripten/main.rs) decodes that whole-program verdict and refuses to emit a module when the backend reports an unsupported operation. Only the emitter itself uses `--unproved`.
 3. [The differential suite](scripts/compare.mjs) checks 77 native Linux and Wasm executions, including invalid zlib data, buffer boundaries and pixel equality. [The manifest](build/evidence.json) records the SHA-256 of each MIR and module. CI compares a fresh build against the committed files.
 
-You still trust the [unofficial compiler and cached library proofs](https://github.com/mikamika06/rattleup/releases/tag/rattle-3237c1496), [unverified backend](https://github.com/mikamika06/rattle-wasm/tree/fda055a59168e31fc217a5ccb04dc79df0d388e4), Wasm engine and host. The driver checks both downloads by SHA-256 and runs the compiler offline. Checksums identify artifacts. Neither matching hashes nor differential tests prove backend correctness.
+The [compiler distribution and cached library proofs](https://github.com/mikamika06/rattleup/releases/tag/rattle-3237c1496), [in-tree emitter](../../compiler/backend/codegen/emscripten), Emscripten, and host are trusted. CI checks the eight rebuilt programs against the committed binaries and MIR hashes, runs the differential suite and publishes a fresh compatibility report. The wider replay dashboard retains its historical fixtures.
 
 ### Why keep the emitter experimental?
 
-The [rounding counterexample](programs/fused.rt) computes `(1 + 2⁻²⁷) × (1 − 2⁻²⁷) − 1`. A fused operation gives `−2⁻⁵⁴`. The [pinned emitter](https://github.com/mikamika06/rattle-wasm/blob/fda055a59168e31fc217a5ccb04dc79df0d388e4/src/rvalue.rs#L76) emitted separate multiply and add instructions, rounding the product to `1` and the result to `0`. The native executable exited `0`; Wasm exited `1` despite zero reported unsupported statements. Our driver now refuses `MulAdd` in the lowering census. CI tests that refusal. Keep this backend for experiments; do not treat it as a verified compiler target.
+Rattle verifies the program through MIR. The C and Wasm lowering is unproved. The [rounding counterexample](programs/fused.rt) requires fused multiply-add semantics. The emitter rejects that operation until it can preserve the single rounding step.
 
 ### Emscripten comparison
 
