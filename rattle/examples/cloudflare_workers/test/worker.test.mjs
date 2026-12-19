@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createHash } from "node:crypto";
+import { on, once } from "node:events";
 import { readFileSync, readdirSync } from "node:fs";
 import { deflateSync, inflateSync } from "node:zlib";
 import { run } from "../src/runtime.ts";
@@ -258,6 +259,26 @@ test("the ray tracer responds to light direction and resets between requests", a
   await call("scene/js", "", 404);
 });
 
+function assertFrame(png, light, quality) {
+  const width = quality === 2 ? 1280 : 320;
+  const height = width * 5 / 8;
+  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(png.readUInt32BE(16), width);
+  assert.equal(png.readUInt32BE(20), height);
+  const rows = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
+  const stride = width * 3;
+  const rgb = Buffer.alloc(height * stride);
+  for (let row = 0; row < height; row++) {
+    const start = row * (stride + 1);
+    assert.equal(rows[start], 1);
+    const line = rows.subarray(start + 1, start + stride + 1);
+    for (let index = 3; index < stride; index++) line[index] += line[index - 3];
+    line.copy(rgb, row * stride);
+  }
+  const expected = run(new WebAssembly.Module(readFileSync("build/scene.wasm")), Buffer.of(light, quality), rgb.length);
+  assert.ok(rgb.equals(expected.output));
+}
+
 test("the browser receives the same Wasm and the Worker PNG preserves every rendered pixel", async () => {
   const module = await send({}, "/scene.wasm");
   assert.equal(module.headers.get("content-type"), "application/wasm");
@@ -266,21 +287,31 @@ test("the browser receives the same Wasm and the Worker PNG preserves every rend
   const response = await send({ method: "POST", body: Buffer.of(64) }, "/api/scene?format=png");
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.equal(response.headers.get("x-rattle-writes"), "800");
-  const png = Buffer.from(await response.arrayBuffer());
-  assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
-  assert.equal(png.readUInt32BE(16), 1280);
-  assert.equal(png.readUInt32BE(20), 800);
-  const rows = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
-  const stride = 1280 * 3;
-  const rgb = Buffer.alloc(800 * stride);
-  for (let row = 0; row < 800; row++) {
-    const start = row * (stride + 1);
-    assert.equal(rows[start], 1);
-    const line = rows.subarray(start + 1, start + stride + 1);
-    for (let index = 3; index < stride; index++) line[index] += line[index - 3];
-    line.copy(rgb, row * stride);
-  }
-  const expected = run(new WebAssembly.Module(bytes), Buffer.of(64, 2), rgb.length);
-  assert.ok(rgb.equals(expected.output));
+  assertFrame(Buffer.from(await response.arrayBuffer()), 64, 2);
   await call("scene?format=png", Buffer.alloc(2), 413);
+});
+
+test("one scene socket serves previews and HD, then rejects invalid quality", { timeout: 15000 }, async (context) => {
+  const endpoint = new URL("/api/stream/scene", url);
+  assert.equal((await send({}, endpoint)).status, 426);
+  endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(endpoint);
+  socket.binaryType = "arraybuffer";
+  const messages = on(socket, "message", { signal: context.signal });
+  const read = async () => (await messages.next()).value[0].data;
+  context.after(() => socket.close());
+  await once(socket, "open");
+  for (const [light, quality] of [[0, 1], [255, 1], [255, 2]]) {
+    socket.send("ping");
+    socket.send(Buffer.of(light, quality));
+    assert.equal(await read(), "pong");
+    const info = JSON.parse(await read());
+    assert.equal(info.light, light);
+    assert.equal(info.quality, quality);
+    assert.match(info.colo, /\S/);
+    assertFrame(Buffer.from(await read()), light, quality);
+  }
+  socket.send(Buffer.of(255, 3));
+  const [closed] = await once(socket, "close");
+  assert.equal(closed.code, 4002);
 });

@@ -14,6 +14,7 @@ import { copy, replace } from "./files";
 import { frameOrigin } from "./origin";
 import { checkHost } from "./checks";
 import { firstLine } from "./duplex";
+import { sceneSocket } from "./scene";
 import { ProgramExit, stream, StreamLimit } from "./streams";
 import { checksum } from "./baseline.js";
 import { emscripten, OutputLimit, run } from "./runtime";
@@ -26,6 +27,7 @@ import preview from "./web/preview.js?raw";
 import controls from "./web/scene.js?raw";
 
 export { RattleVolume } from "./volume";
+export { RayTracer } from "./scene";
 
 const maxBytes = 65536;
 const frame = { width: 1280, height: 800 };
@@ -132,6 +134,7 @@ export default {
         headers: { "Content-Type": "application/wasm", "Cache-Control": "no-cache" },
       });
     }
+    if (path === "/api/stream/scene" && request.method === "GET") return sceneSocket(request, ctx);
     if (path === "/api/stream/head" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       return firstLine(head, ctx, maxBytes);
     }

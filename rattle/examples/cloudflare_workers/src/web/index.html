@@ -74,7 +74,11 @@
           </section>
           <section class="terminal">
             <div class="bar">
-              <strong id="output-title">Render</strong>
+              <strong id="output-title" hidden></strong>
+              <div id="renderer" class="switch" role="group" aria-label="Render on">
+                <button id="workers" aria-pressed="true">Workers</button>
+                <button id="browser" aria-pressed="false">Browser</button>
+              </div>
               <div class="render-info">
                 <span id="dimensions"></span>
                 <div id="tools">
@@ -95,6 +99,7 @@
                 aria-label="Copper, cobalt and chrome spheres at sunset. Drag horizontally or use the light slider."
                 title="Drag to move the sun"
               ></canvas>
+              <div id="notice"><span id="loading">Connecting to Workers…</span><button id="retry" hidden>Retry</button></div>
             </div>
             <div id="console" hidden>
               <div class="result-line">

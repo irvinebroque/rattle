@@ -5,7 +5,7 @@ export default defineConfig({
   worker: {
     name: "rattle-wasm-echo",
     entrypoint,
-    exports: { RattleVolume: exports.durableObject({ storage: "sqlite" }) },
+    exports: { RattleVolume: exports.durableObject({ storage: "sqlite" }), RayTracer: exports.worker() },
     compatibilityDate: "2026-12-18",
     compatibilityFlags: ["nodejs_compat"],
     env: { FRAME_ORIGIN: bindings.text(process.env.RATTLE_FRAME_ORIGIN ?? "") },

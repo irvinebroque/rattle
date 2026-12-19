@@ -370,9 +370,28 @@ textarea {
   stroke-linejoin: round;
 }
 #picture {
+  position: relative;
   background: #242139;
   aspect-ratio: 8/5;
   min-width: 0;
+}
+#notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 16px;
+  text-align: center;
+  color: white;
+  background: #242139dc;
+  font: 13px/1.5 var(--mono);
+}
+#retry {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 6px 14px;
 }
 canvas {
   display: block;
@@ -567,6 +586,21 @@ footer a {
 .switch button[aria-pressed="true"] {
   background: var(--ink);
   color: white;
+}
+#renderer {
+  margin: 0;
+  padding: 3px;
+  gap: 0;
+  border-radius: 8px;
+  background: #efefeb;
+}
+#renderer button {
+  font: 550 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  padding: 4px 12px;
+  border: 0;
+}
+#renderer button[aria-pressed="false"]:hover {
+  color: var(--ink);
 }
 #mutation {
   background: #f4f3ee;
@@ -882,6 +916,18 @@ th:first-child {
   }
 }
 @media (max-width: 475px) {
+  .terminal .bar {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .terminal .bar.foot strong {
+    font-size: inherit;
+  }
+  #renderer button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
   #sun {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

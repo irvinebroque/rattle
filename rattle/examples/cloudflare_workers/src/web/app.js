@@ -11,7 +11,7 @@ const examples = {
     start: "fn main",
     endpoint: "scene?format=png",
     coverage:
-      "Rattle checks this single-threaded renderer for safety. It does not prove the image is physically correct. Native Linux and Wasm produce identical pixels for four light positions.",
+      "Rattle checks this single-threaded renderer for safety, not physical accuracy. Native Linux and Wasm produce identical pixels for four light positions. Workers runs the Wasm through Emscripten. Choose Browser to run the same module locally.",
     command: "printf '\\$LIGHT' | curl -fsS --data-binary @- '$URL' > frame.png",
   },
   adler32: {
@@ -162,21 +162,18 @@ function firstLine(body, signal) {
 }
 
 async function run() {
-  scene?.stop();
+  if (scene) return scene.render();
   pending?.abort();
   pending = new AbortController();
   const signal = pending.signal;
   const name = selected;
   byId("run").disabled = true;
   byId("state").className = "";
-  byId("state").textContent = scene ? "Rendering on Worker…" : "Running…";
+  byId("state").textContent = "Running…";
   byId("measurement").textContent = "";
   byId("output").textContent = "";
   try {
-    let body =
-      name === "scene"
-        ? Uint8Array.of(Number(byId("direction").value))
-        : encoder.encode(byId("input").value);
+    let body = encoder.encode(byId("input").value);
     if (body.length > 65536) throw new Error("Enter at most 65,536 bytes.");
     if (name === "inflate") {
       const stream = new Blob([body]).stream().pipeThrough(new CompressionStream("deflate"));
@@ -198,12 +195,7 @@ async function run() {
     const { bytes, ms, writes, io, calls, exit } = name === "head"
       ? await firstLine(body, signal) : await post(endpoint, body, signal);
     if (signal.aborted) return;
-    if (name === "scene") {
-      const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-      if (!signal.aborted) scene.paint(image);
-      image.close();
-      if (signal.aborted) return;
-    } else if (name === "durable") {
+    if (name === "durable") {
       const intact = bytes.length === body.length && bytes.every((byte, index) => byte === body[index]);
       const zeros = bytes.length === 4096 && bytes.every((byte) => byte === 0);
       if (fault ? !intact || exit !== "1" : !zeros || exit !== "0") throw new Error("Unexpected file contents. Run again to check the trace.");
@@ -259,7 +251,7 @@ function route() {
     else link.removeAttribute("aria-current");
   }
   byId("play").href = `#${selected}`;
-  byId("picture").hidden = byId("sun").hidden = byId("tools").hidden = !image;
+  byId("picture").hidden = byId("sun").hidden = byId("tools").hidden = byId("renderer").hidden = !image;
   byId("console").hidden = byId("hint").hidden = byId("run").hidden = image;
   byId("input").value = program.sample || "";
   byId("input-label").textContent = selected === "durable" ? "Original file · out" : "Input";
@@ -270,13 +262,14 @@ function route() {
   byId("size").textContent = `${formatBytes(catalog.programs[selected].bytes)} module`;
   byId("hint").textContent = program.hint || "";
   byId("coverage").textContent = program.coverage;
-  byId("output-title").textContent = image ? "Render" : program.title;
+  byId("output-title").hidden = image;
+  byId("output-title").textContent = program.title;
   byId("dimensions").textContent = "";
   const command = program.command.replace("$URL", `${location.origin}/api/${program.endpoint ?? selected}`);
   byId("command").textContent = command;
   renderCode(catalog.source[selected], program.start);
-  if (image) scene = mountScene(run, () => pending?.abort(), command);
-  run();
+  if (image) scene = mountScene(command);
+  else run();
 }
 
 function mutation(broken) {

@@ -93,7 +93,13 @@ The buffered routes return `413` for input or output over the limit, `422` for a
 
 ## Move the light
 
-Drag the sun or the slider in the [ray tracer](https://rattle-wasm-echo.roundtrip.workers.dev/#scene). A browser worker runs the same `scene.wasm` as Cloudflare at 320 × 200 while you move. When you release the slider or pause the animation, Cloudflare runs Rattle at 1280 × 800 and encodes its RGB rows as a PNG. The HTTP body holds one light byte; the host adds a second byte for the render size (1 for preview, 2 for PNG).
+Open the [ray tracer](https://rattle-wasm-echo.roundtrip.workers.dev/#scene). By default, Cloudflare Workers renders every frame, including the first preview, dragging and animation. The Worker runs `scene.wasm` with Emscripten and sends a 320 × 200 preview, then a 1280 × 800 PNG when the light stops moving. Choose **Browser** to close the socket and run the same Wasm module locally instead. The page never switches to local rendering on its own.
+
+Your browser sends two bytes over one WebSocket at `/api/stream/scene`: light (0–255) and quality (1 for preview, 2 for HD). It waits for each frame and keeps only the latest pending position. The Worker calls the `RayTracer` entrypoint for each frame, then replies with JSON (`light`, `quality`, `colo`) followed by the PNG.
+
+**Ping** measures a `ping`/`pong` round trip on the same socket. The browser sends the ping immediately before each frame request. **Render** estimates the work between the pong and the frame-ready JSON, including Emscripten setup and PNG encoding. Network jitter can affect this estimate. It excludes the PNG download and does not report CPU time: [Workers clocks only advance after I/O](https://developers.cloudflare.com/workers/runtime-apis/performance/).
+
+For a single HD frame, send one light byte to the HTTP endpoint:
 
 ```sh
 printf '\044' | curl -fsS --data-binary @- 'https://rattle-wasm-echo.roundtrip.workers.dev/api/scene?format=png' > frame.png

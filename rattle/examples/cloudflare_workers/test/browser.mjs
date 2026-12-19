@@ -19,11 +19,23 @@ try {
     page.on("console", (entry) => {
       if (entry.type() === "error") errors.push(entry.text());
     });
+    const sockets = [];
+    const requests = [];
+    const localAssets = [];
+    page.on("websocket", (socket) => {
+      if (!socket.url().endsWith("/api/stream/scene")) return;
+      sockets.push(socket);
+      socket.on("framesent", ({ payload }) => {
+        if (Buffer.isBuffer(payload)) requests.push([...payload]);
+      });
+    });
+    page.on("request", (request) => {
+      if (/\/(preview\.js|scene\.wasm)$/.test(request.url())) localAssets.push(request.url());
+    });
     await page.goto(url);
     const checkWidth = async () =>
       assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     const ready = () => page.locator("#state").filter({ hasText: "200 OK" }).waitFor();
-    await ready();
     await checkWidth();
     const slider = page.locator("#direction");
     const animate = page.locator("#animate");
@@ -32,11 +44,12 @@ try {
       return canvas.width === 1280 && canvas.height === 800 && !document.querySelector("#save").disabled;
     });
     await hd();
+    assert.equal(await page.locator("#workers").getAttribute("aria-pressed"), "true");
+    assert.match(await page.locator("#state").textContent(), /\S+ · WebSocket/);
+    assert.match(await page.locator("#measurement").textContent(), /^Render ≈[1-9]\d* ms · Ping \d+ ms$/);
+    const initial = Number(await slider.inputValue());
+    assert.deepEqual(requests, [[initial, 1], [initial, 2]]);
     await page.locator("#animate:enabled").waitFor();
-    const requests = [];
-    page.on("request", (request) => {
-      if (request.url().endsWith("/api/scene?format=png")) requests.push(request.postDataBuffer()[0]);
-    });
     const track = await slider.boundingBox();
     const move = (fraction) => page.mouse.move(track.x + track.width * fraction, track.y + track.height / 2);
     await move(0.16);
@@ -51,23 +64,45 @@ try {
       }
       return false;
     });
-    assert.deepEqual(requests, []);
+    assert.deepEqual(requests.at(-1), [Number(await slider.inputValue()), 1]);
     await page.mouse.up();
-    await ready();
     await hd();
-    assert.deepEqual(requests, [Number(await slider.inputValue())]);
+    assert.deepEqual(requests.at(-1), [Number(await slider.inputValue()), 2]);
     await slider.press("Home");
-    await ready();
     await hd();
-    assert.equal(requests.at(-1), 0);
+    assert.deepEqual(requests.at(-1), [0, 2]);
+    const before = requests.length;
     await animate.click();
-    await page.waitForFunction(() => document.querySelector("#direction").valueAsNumber > 4);
-    assert.equal(requests.length, 2);
+    await page.waitForFunction(() => document.querySelector("#frame").width === 320 && document.querySelector("#direction").valueAsNumber > 4);
+    assert.ok(requests.length > before);
+    assert.ok(requests.slice(before).every(([, quality]) => quality === 1));
     await animate.click();
-    await ready();
     await hd();
-    assert.equal(requests.length, 3);
-    assert.equal(requests.at(-1), Number(await slider.inputValue()));
+    assert.deepEqual(requests.at(-1), [Number(await slider.inputValue()), 2]);
+    assert.equal(sockets.length, 1);
+    assert.deepEqual(localAssets, []);
+    assert.deepEqual(page.workers(), []);
+    const digest = () => page.locator("#frame").evaluate(async (canvas) => {
+      const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return [...new Uint8Array(await crypto.subtle.digest("SHA-256", pixels.data))];
+    });
+    const pixels = await digest();
+    const remoteCount = requests.length;
+    await page.locator("#browser").click();
+    await hd();
+    assert.equal(await page.locator("#state").textContent(), "Browser · Wasm");
+    assert.doesNotMatch(await page.locator("#measurement").textContent(), /Ping/);
+    assert.deepEqual(await digest(), pixels);
+    assert.equal(page.workers().length, 1);
+    assert.ok(sockets[0].isClosed());
+    await slider.press("End");
+    await hd();
+    assert.equal(requests.length, remoteCount);
+    assert.notDeepEqual(await digest(), pixels);
+    await page.locator("#workers").click();
+    await hd();
+    assert.equal(sockets.length, 2);
+    assert.deepEqual(requests.at(-1), [255, 2]);
     if (viewport.width > 760) {
       await page.locator("#expand").click();
       assert.ok(await page.locator(".workbench .source").isHidden());
@@ -77,8 +112,10 @@ try {
     const download = page.waitForEvent("download");
     await page.locator("#save").click();
     assert.match((await download).suggestedFilename(), /^rattle-\d+\.png$/);
+    const closed = sockets[1].waitForEvent("close");
     await page.locator('.tabs a[href="#durable"]').click();
     await page.locator("#output").filter({ hasText: "fsync → close → renameat2" }).waitFor();
+    await closed;
     await page.locator("#input").fill("keep these bytes");
     await page.locator("#fail-sync").check();
     await page.locator("#output").filter({ hasText: "keep these bytes" }).waitFor();
