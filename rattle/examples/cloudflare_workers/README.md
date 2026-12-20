@@ -1,8 +1,10 @@
 # Rattle → WebAssembly on Cloudflare Workers
 
-[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Run POSIX demo**. One Rattle program handles three TCP clients inside a Durable Object. Alice subscribes with `WATCH`. When Bob saves your message, Rattle pushes it to Alice’s open socket. Charlie connects later and reads the file from SQLite. Select a step in the replay, then open **Trace** or **main.rt** to inspect the recorded calls or the corresponding Rattle source. The demo clears its private room after each run.
+[Open the live Rattle server](https://rattle-wasm-echo.roundtrip.workers.dev/), choose **Open second tab** and send a message in either tab. Both diagrams follow the same Rattle server inside one Durable Object. Watch Rattle save the message to SQLite and push it to the other tab’s open TCP socket. Select an activity to inspect the call in **Trace**, then open **main.rt** to see the Rattle source.
 
-**Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/src/main.rt). See [what the experiment measures](server/README.md#what-the-experiment-measures).
+Use **Copy room link** to try it in another browser. Anyone with that link can read and replace the latest message. The [live room](server/README.md#live-rooms) is separate from the public TCP service.
+
+**Replay Linux tests** sends the same [five TCP conversations](server/cases.json) used by the native Linux test to the Worker. Both builds use [one Rattle program](server/src/main.rt). See the [repeatable TCP checks](server/README.md#repeatable-tcp-checks).
 
 To watch the public room, run the following command and type `WATCH`. In the homepage’s **Browser terminal**, enter a public message and choose **Save & reconnect**. Your terminal receives `UPDATE` and the message.
 

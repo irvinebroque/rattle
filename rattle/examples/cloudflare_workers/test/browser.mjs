@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { checkDiagram, checkFailedRun } from "./diagram.mjs";
+import { checkDiagram } from "./diagram.mjs";
 
 const server = process.env.RATTLE_WORKER_URL
   ? null
@@ -13,7 +13,8 @@ try {
     { width: 1360, height: 940 },
     { width: 390, height: 845 },
   ]) {
-    const page = await browser.newPage({ viewport });
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -60,7 +61,6 @@ try {
     }
     await page.locator("#show-diagram").click();
     await checkDiagram(page, checkWidth);
-    if (server) await checkFailedRun(page);
     await page.locator("#public-terminal summary").click();
     if (server) {
       const value = "Hello over TCP 🦀 <test>";
@@ -274,7 +274,7 @@ try {
     await checkWidth();
     assert.deepEqual(errors, []);
     console.log(`Chromium ${viewport.width}px: TCP, all programs, proof replay and live comparison passed`);
-    await page.close();
+    await context.close();
   }
 } finally {
   await browser.close();

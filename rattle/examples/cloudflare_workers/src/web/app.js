@@ -1,4 +1,4 @@
-import { mountServer, pauseReplay } from "/server.js";
+import { mountServer } from "/server.js";
 import { mountScene } from "/scene.js";
 import { mountEditions } from "/editions.js";
 
@@ -243,8 +243,10 @@ const menu = byId("menu");
 menu.onclick = () => menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
 byId("navigation").onclick = () => menu.setAttribute("aria-expanded", "false");
 
+let room;
 function route() {
-  pauseReplay();
+  room?.dispose();
+  room = null;
   menu.setAttribute("aria-expanded", "false");
   pending?.abort();
   scene?.dispose();
@@ -252,7 +254,7 @@ function route() {
   notebook?.dispose();
   notebook = null;
   const hash = location.hash.slice(1);
-  const section = !hash || hash === "server" ? "server" : /^editions(?:\/|$)/.test(hash) ? "editions" : ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
+  const section = !hash || hash === "server" || hash.startsWith("server/") ? "server" : /^editions(?:\/|$)/.test(hash) ? "editions" : ["proof", "benchmarks", "compatibility"].includes(hash) ? hash : "playground";
   for (const [id, tab] of [
     ["server", "tcp-link"],
     ["playground", "play"],
@@ -265,7 +267,7 @@ function route() {
     byId(tab).classList.toggle("active", id === section);
   }
   if (section !== "playground") {
-    if (section === "server") mountServer(renderServer);
+    if (section === "server") room = mountServer(renderServer, hash);
     if (section === "editions") notebook = mountEditions();
     window.scrollTo(0, 0);
     return;

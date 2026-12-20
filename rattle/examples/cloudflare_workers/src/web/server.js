@@ -1,32 +1,18 @@
-import { describeEvent, names, traceFrames } from "./server-trace.js";
+import { activity, describeEvent, draw, sourceLine } from "./server-trace.js";
 
 const el = id => document.getElementById(id);
-const all = selector => [...document.querySelectorAll(selector)];
-const views = all(".tcp-views button");
-const steps = all(".trace-step");
-const clients = all(".tcp-client");
-const diagram = el("show-diagram");
+const views = [...document.querySelectorAll(".tcp-views button")];
+const rows = el("trace-body");
+const events = el("live-events");
 const trace = el("show-trace");
-const source = el("show-source");
-const replay = el("replay-trace");
+const source = el("tcp-source");
 const note = el("demo-note");
 const initialNote = note.textContent;
-const explanations = [
-  "Rattle adds Alice’s socket to its list of watchers.",
-  "Bob writes the file. SQLite commits it while Alice stays connected.",
-  "Rattle sends the update to Alice over her open socket. She sends no GET.",
-  "Both sockets close. The same server waits for another connection.",
-  "Charlie joins later. Rattle opens the file in SQLite and reads Bob’s message.",
-];
-const form = el("message-form");
-const outcome = document.querySelector(".tcp-outcome");
+const fullNote = "This room has eight tabs. Wait for a space or start a new room.";
 const message = el("message");
-const rows = el("trace-body");
-const sourceCode = el("tcp-source");
-let playback;
-let cursor = 0;
-let timer;
-let nextStep = 0;
+const submit = el("send-message");
+const roomStatus = el("room-status");
+const encoder = new TextEncoder();
 
 function append(parent, tag, text, className = "") {
   const line = document.createElement(tag);
@@ -37,229 +23,228 @@ function append(parent, tag, text, className = "") {
 }
 
 function panel(selected) {
-  pauseReplay();
   for (const button of views) {
     el(button.getAttribute("aria-controls")).hidden = button !== selected;
     button.setAttribute("aria-pressed", String(button === selected));
   }
-  if (playback) selectEvent(cursor);
-}
-
-function renderTable(events) {
-  const fragment = document.createDocumentFragment();
-  for (const [index, event] of events.entries()) {
-    const [call, result] = describeEvent(event);
-    const row = append(fragment, "tr", "");
-    append(row, "td", String(index + 1).padStart(2, "0"));
-    append(row, "td", names[event.session]);
-    const select = append(append(row, "td", ""), "button", call);
-    select.setAttribute("aria-label", `Inspect event ${index + 1}, ${call}`);
-    append(row, "td", result);
+  if (selected === trace) {
+    const table = el("tcp-trace");
+    const row = rows.querySelector("[aria-current]");
+    table.scrollTop = row ? row.offsetTop - table.clientHeight / 2 : table.scrollHeight;
   }
-  rows.replaceChildren(fragment);
-  el("event-count").textContent = events.length;
-  trace.disabled = false;
-}
-
-function center(container, row) {
-  container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
-}
-
-function selectEvent(index) {
-  const { frames, events, milestones } = playback;
-  cursor = index;
-  const frame = frames[index];
-  const [call, result] = describeEvent(events[index]);
-  el("event-label").textContent = `${index + 1}/${events.length} · ${names[events[index].session]} · ${call} → ${result}`;
-  el("event-prev").disabled = index === 0;
-  el("event-next").disabled = index === events.length - 1;
-  steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i === frame.phase)));
-  clients.forEach((node, i) => {
-    node.classList.toggle("current", frame.connected && "ABC"[i] === frame.client);
-    el("wire-" + "ABC"[i]).classList.toggle("connected", frame.active.includes("ABC"[i]));
-    node.querySelector(".cmd").textContent = frame.labels[i];
-  });
-  if (!frame.connected) el("tcp-flow").removeAttribute("d");
-  else el("tcp-flow").setAttribute("d", el("wire-" + frame.client).getAttribute("d"));
-  el("tcp-diagram").classList.toggle("kept", index >= milestones.commit);
-  el("trace-result").classList.toggle("pending", index < milestones.commit);
-  el("result-label").textContent = index < milestones.commit ? "Your message"
-    : index < milestones.notify ? "Saved in SQLite"
-    : index < milestones.reopen ? "Delivered to Alice"
-    : "Alice and Charlie got the same message";
-  el("tcp-clients").textContent = frame.active.length === 1 ? "1 client" : frame.active.length + " clients";
-  note.textContent = explanations[frame.phase];
-  el("tcp-diagram").classList.toggle("returning", frame.returning);
-  el("tcp-storage").classList.toggle("active", !!frame.op);
-  el("tcp-op").textContent = frame.op;
-  el("tcp-file").textContent = frame.file;
-  rows.querySelector("[aria-current]")?.removeAttribute("aria-current");
-  const row = rows.children[index];
-  row.setAttribute("aria-current", "true");
-  if (!el("tcp-trace").hidden) center(el("tcp-trace"), row);
-  sourceCode.querySelector("[aria-current]")?.removeAttribute("aria-current");
-  if (frame.source) {
-    const line = [...sourceCode.children].find(node => node.textContent.includes(frame.source));
-    if (line) {
-      line.setAttribute("aria-current", "true");
-      if (!el("tcp-code").hidden) center(sourceCode, line);
-    }
+  if (selected === el("show-source")) {
+    const line = source.querySelector("[aria-current]");
+    if (line) source.scrollTop = line.offsetTop - source.firstChild.offsetTop - source.clientHeight / 2;
   }
 }
 
-function playLabel(text) {
-  replay.querySelector("span").textContent = text;
-  replay.classList.toggle("playing", !!timer);
-}
-
-export function pauseReplay() {
-  if (!timer) return;
-  clearTimeout(timer);
-  timer = undefined;
-  playLabel("Resume");
-}
-
-function inspect(index) {
-  pauseReplay();
-  nextStep = 0;
-  playLabel("Replay run");
-  selectEvent(index);
-}
-
-// The pauses are reading time. The positions come from this run's
-// verified observations, including the send on Alice's open socket.
-function advance() {
-  selectEvent(playback.positions[nextStep++]);
-  if (nextStep === playback.positions.length) {
-    nextStep = 0;
-    timer = undefined;
-    playLabel("Replay run");
-  } else {
-    timer = setTimeout(advance, cursor === playback.milestones.notify ? 2450 : 1650);
-    playLabel("Pause");
-  }
-}
-
-function reset(renderSource) {
-  pauseReplay();
-  playback = undefined;
-  nextStep = 0;
-  playLabel("Replay run");
-  panel(diagram);
-  el("event-step").hidden = outcome.hidden = trace.disabled = true;
-  form.hidden = false;
-  note.textContent = initialNote;
-  note.className = "";
-  el("trace-result").className = "";
-  el("saved-value").textContent = "";
-  el("saved-count").textContent = "";
-  el("event-label").textContent = "";
-  el("event-count").textContent = "";
-  rows.replaceChildren();
-  el("tcp-diagram").classList.remove("returning", "kept");
-  el("tcp-clients").textContent = "WebAssembly";
-  for (const wire of all(".wire")) wire.classList.remove("connected");
-  el("tcp-flow").removeAttribute("d");
-  el("tcp-storage").classList.remove("active");
-  el("tcp-op").textContent = "";
-  el("tcp-file").textContent = "page";
-  clients.forEach((node, i) => {
-    node.classList.remove("current");
-    node.querySelector(".cmd").textContent = ["WATCH", "PUT", "GET"][i];
-  });
-  steps.forEach(step => {
-    step.disabled = true;
-    step.removeAttribute("aria-pressed");
-    if (step.hasAttribute("data-read")) step.querySelector("code").textContent = "open → read";
-  });
-  renderSource(sourceCode);
-}
-
-async function experiment(renderSource) {
-  reset(renderSource);
-  const value = message.value;
-  const submit = el("run-posix");
-  submit.disabled = message.readOnly = true;
-  note.textContent = "Opening three TCP connections in an isolated Durable Object…";
+function roomId(hash) {
+  const shared = hash.slice("server/".length);
+  const valid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  if (valid.test(shared)) return shared;
+  // Only the room key is shared locally. Every tab connects independently.
+  const id = crypto.randomUUID();
   try {
-    const response = await fetch("/api/posix", { method: "POST", body: value, signal: AbortSignal.timeout(12000) });
-    if (!response.ok) throw new Error("Run failed");
-    const { passed, checks, events, bytes, replies, milestones } = await response.json();
-    renderTable(events);
-    if (!passed) {
-      note.className = "failure";
-      note.textContent = "Couldn’t verify " + Object.keys(checks).filter(key => !checks[key]).join(", ") + ". Inspect the trace or retry.";
-      panel(trace);
-      return;
-    }
-    const { frames, positions } = traceFrames(events, milestones);
-    renderSource(sourceCode, true);
-    cursor = positions[0];
-    playback = { frames, positions, events, milestones };
-    steps.forEach((step, i) => {
-      step.disabled = false;
-      if (step.hasAttribute("data-read")) step.querySelector("code").textContent = "read → " + frames[positions[i]].bytes + " B";
-    });
-    el("saved-value").textContent = replies.reopen.slice("VALUE ".length, -"\nBYE\n".length);
-    el("saved-count").textContent = bytes === 1 ? "· 1 byte" : "· " + bytes + " bytes";
-    el("trace-result").className = "verified";
-    form.hidden = true;
-    outcome.hidden = el("event-step").hidden = false;
-    panel(diagram);
-    if (document.hidden || el("server").hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      inspect(positions.at(-1));
-    } else {
-      advance();
-    }
-    if (!el("server").hidden && !document.hidden) {
-      replay.focus({ preventScroll: true });
-      if (matchMedia("(max-width: 880px)").matches) {
-        document.querySelector(".tcp-demo").scrollIntoView({ block: "nearest" });
-      }
-    }
-  } catch {
-    reset(renderSource);
-    note.className = "failure";
-    note.textContent = "Couldn’t complete the run. Try again with a single line of text.";
-  } finally {
-    submit.disabled = message.readOnly = false;
-  }
+    const saved = localStorage.getItem("rattle-room");
+    if (valid.test(saved)) return saved;
+    localStorage.setItem("rattle-room", id);
+  } catch { /* The URL still works when browser storage is unavailable. */ }
+  return id;
 }
 
-function mountExperiment(renderSource) {
-  renderSource(sourceCode);
-  for (const button of views) button.onclick = () => panel(button);
-  steps.forEach((step, i) => {
-    step.onclick = () => inspect(playback.positions[i]);
-  });
-  el("event-prev").onclick = () => inspect(cursor - 1);
-  el("event-next").onclick = () => inspect(cursor + 1);
-  rows.onclick = event => {
-    const row = event.target.closest("tr");
-    if (row && playback) inspect(row.sectionRowIndex);
+function showMessage(text, delivery) {
+  const value = el("saved-value");
+  value.classList.toggle("empty", text === null);
+  value.textContent = text ?? "No message yet";
+  value.scrollTop = 0;
+  const n = text === null ? 0 : encoder.encode(text).length;
+  el("saved-count").textContent = n ? n + (n === 1 ? " byte" : " bytes") : "";
+  el("delivery").textContent = delivery;
+}
+
+function liveDemo(renderSource, hash) {
+  const key = roomId(hash);
+  const link = new URL("#server/" + key, location.href);
+  history.replaceState(null, "", link);
+  el("tcp-link").href = link.href;
+  el("open-tab").href = link.href;
+  el("copy-room").textContent = "Copy room link";
+  el("copy-room").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link.href);
+      el("copy-room").textContent = "Link copied";
+      setTimeout(() => el("copy-room").textContent = "Copy room link", 1800);
+    } catch {
+      note.textContent = "Copy this room’s URL from the address bar.";
+    }
   };
-  replay.onclick = () => {
-    if (timer) return pauseReplay();
-    panel(diagram);
-    advance();
+  el("new-room").onclick = () => {
+    const id = crypto.randomUUID();
+    try { localStorage.setItem("rattle-room", id); } catch {}
+    location.hash = "server/" + id;
   };
-  el("new-run").onclick = () => {
-    reset(renderSource);
-    message.focus();
-    message.select();
-  };
+  let socket, retry, me, flow, pending;
+  let clients = [];
+  let delay = 700;
+  let sequence = 0;
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const file = el("tcp-file");
+
+  function resetTrace() {
+    sequence = 0;
+    trace.disabled = true;
+    el("event-count").textContent = "";
+    rows.replaceChildren();
+    events.replaceChildren();
+    renderSource(source);
+    panel(el("show-diagram"));
+  }
+
+  function inspect(row) {
+    rows.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    row.setAttribute("aria-current", "true");
+    renderSource(source, true);
+    const hint = row.dataset.source;
+    const line = hint && [...source.children].find(el => el.textContent.includes(hint));
+    line?.setAttribute("aria-current", "true");
+  }
+
+  function record(batch) {
+    const table = el("tcp-trace");
+    const following = table.scrollHeight - table.scrollTop - table.clientHeight < 30;
+    const entries = new Map();
+    for (const event of batch) {
+      const row = append(rows, "tr", "");
+      const [call, result] = describeEvent(event);
+      row.dataset.source = sourceLine(event, batch) || "";
+      append(row, "td", String(++sequence));
+      append(row, "td", event.session ? "Tab " + event.session : "Server");
+      append(append(row, "td", ""), "button", call);
+      append(row, "td", result);
+      row.onclick = () => { inspect(row); panel(el("show-source")); };
+      entries.set(event, row);
+      if (rows.childElementCount > 200) rows.firstChild.remove();
+    }
+    trace.disabled = false;
+    el("event-count").textContent = rows.childElementCount;
+    if (following && !table.hidden) table.scrollTop = table.scrollHeight;
+    const summary = activity(batch);
+    for (const [name, text, event] of summary.lines) {
+      const item = append(events, "li", "");
+      const button = append(item, "button", "");
+      append(button, "code", name);
+      append(button, "span", text);
+      button.onclick = () => { inspect(entries.get(event)); panel(trace); };
+      if (events.childElementCount > 3) events.firstChild.remove();
+    }
+    if (summary.flow) {
+      flow = summary.flow;
+      draw(clients, me, flow);
+    }
+  }
+
+  function connection(label, ready = false) {
+    roomStatus.classList.toggle("connected", ready);
+    roomStatus.textContent = label;
+    submit.disabled = !ready || pending !== undefined;
+    el("open-tab").hidden = clients.length >= 8;
+    el("open-tab").textContent = clients.length > 1 ? "Open another tab ↗" : "Open second tab ↗";
+  }
+
+  function receive(frame) {
+    if (frame.type === "events") record(frame.events);
+    if (frame.type === "ready") {
+      me = frame.id;
+      if (note.textContent === fullNote) note.textContent = initialNote;
+      delay = 700;
+      showMessage(frame.page, frame.page === null ? "Send a message to create the file." : "Read from SQLite on connect");
+    }
+    if (frame.type === "presence") {
+      const gone = clients.find(id => !frame.clients.includes(id));
+      if (gone) {
+        flow = undefined;
+        const item = append(events, "li", "");
+        append(item, "code", "CLOSE");
+        append(item, "span", "Tab " + gone + " disconnected");
+        if (events.childElementCount > 3) events.firstChild.remove();
+      }
+      clients = frame.clients;
+      connection("Live · " + clients.length + (clients.length === 1 ? " tab" : " tabs"), true);
+      draw(clients, me, flow);
+    }
+    if (frame.type === "message") {
+      if (frame.via === "OK") {
+        if (message.value === pending) message.value = "";
+        pending = undefined;
+        submit.disabled = false;
+        note.textContent = initialNote;
+      }
+      const delivery = frame.via === "OK" ? "Saved by you · PUT" :
+        frame.from ? "Received from Tab " + frame.from + " · UPDATE" : "Received from Rattle · UPDATE";
+      showMessage(frame.text, delivery);
+    }
+  }
+
+  function connect() {
+    if (socket || signal.aborted) return;
+    connection("Connecting…");
+    const url = new URL("/api/live", location.href);
+    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const current = socket = new WebSocket(url, ["rattle", "room." + key]);
+    current.onmessage = event => {
+      if (current === socket) receive(JSON.parse(event.data));
+    };
+    current.onclose = event => {
+      if (current !== socket) return;
+      socket = undefined;
+      if (pending !== undefined) note.textContent = "Connection lost. Check the saved message before sending again.";
+      pending = undefined;
+      clients = [];
+      flow = undefined;
+      draw(clients);
+      if (event.code === 1013) {
+        note.textContent = fullNote;
+        delay = 10000;
+      }
+      connection(event.code === 1013 ? "Room full" : "Reconnecting…");
+      retry = setTimeout(connect, delay);
+      delay = Math.min(10000, delay * 2);
+    };
+  }
+
+  function disconnect() {
+    clearTimeout(retry);
+    const previous = socket;
+    socket = undefined;
+    pending = undefined;
+    previous?.close();
+  }
+
+  resetTrace();
+  message.value = "";
+  message.setCustomValidity("");
+  note.textContent = initialNote;
+  file.textContent = "page";
+  el("tcp-diagram").classList.remove("kept");
+  draw([]);
+  showMessage(null, "Connecting to Rattle…");
+  for (const view of views) view.onclick = () => panel(view);
   message.oninput = () => {
-    const bytes = new TextEncoder().encode(message.value);
-    message.setCustomValidity(bytes.length > 640 ? "Use at most 640 UTF-8 bytes." :
-      bytes.some(b => b < 32 || b === 127) ? "Use a single line without control characters." : "");
+    message.setCustomValidity(encoder.encode(message.value).length > 640 ? "Use at most 640 UTF-8 bytes." :
+      /[\x00-\x1f\x7f]/.test(message.value) ? "Use a single line without control characters." : "");
   };
-  form.onsubmit = event => {
+  el("message-form").onsubmit = event => {
     event.preventDefault();
-    if (!el("run-posix").disabled) void experiment(renderSource);
+    if (submit.disabled || socket?.readyState !== WebSocket.OPEN) return;
+    pending = message.value;
+    submit.disabled = true;
+    socket.send(pending);
   };
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) pauseReplay();
-  });
+  window.addEventListener("pagehide", disconnect, { signal });
+  window.addEventListener("pageshow", connect, { signal });
+  connect();
+  return { dispose() { listeners.abort(); disconnect(); } };
 }
 
 async function replayLinux() {
@@ -353,9 +338,9 @@ async function run(line, reconnect = false) {
   }
 }
 
-export function mountServer(renderSource) {
-  if (count) return;
-  mountExperiment(renderSource);
+export function mountServer(renderSource, hash) {
+  const room = liveDemo(renderSource, hash);
+  if (count) return room;
   el("public-form").onsubmit = event => {
     event.preventDefault();
     void run("PUT " + el("public-message").value, true);
@@ -389,4 +374,5 @@ export function mountServer(renderSource) {
     }
   };
   void run("PING");
+  return room;
 }

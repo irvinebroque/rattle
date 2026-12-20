@@ -1,6 +1,7 @@
 import ingress from "../server/worker";
 import { tcpExchange } from "./tcp";
 import { runExperiment } from "./experiment";
+import { livePrefix } from "../server/live";
 import cat from "../build/cat.wasm";
 import head from "../build/head.wasm";
 import adler32 from "../build/adler32.wasm";
@@ -134,6 +135,18 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === "/api/live") {
+      if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+        return new Response("WebSocket required", { status: 426 });
+      }
+      const origin = request.headers.get("Origin");
+      if (origin && origin !== url.origin) return new Response(null, { status: 403 });
+      const key = request.headers.get("Sec-WebSocket-Protocol")?.match(
+        /^rattle,\s*room\.([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/,
+      )?.[1];
+      if (!key) return new Response("Room link required", { status: 400 });
+      return ctx.exports.Room.getByName(livePrefix + key).fetch(request);
+    }
     if (path === "/api/posix") return runExperiment(request, ctx, "trace");
     if (path === "/api/posix/linux") return runExperiment(request, ctx, "linux");
     if (path === "/api/tcp") return tcpExchange(request, ctx);

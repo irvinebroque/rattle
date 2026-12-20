@@ -7,8 +7,8 @@
   </div>
   <article class="tcp-demo" aria-labelledby="experiment-title">
     <div class="tcp-bar">
-      <h2 id="experiment-title">Three clients, one Rattle server</h2>
-      <div class="tcp-views" role="group" aria-label="Experiment views">
+      <h2 id="experiment-title">Send a message between tabs</h2>
+      <div class="tcp-views" role="group" aria-label="Live server views">
         <button id="show-diagram" aria-pressed="true" aria-controls="tcp-diagram">Diagram</button>
         <button id="show-source" aria-pressed="false" aria-controls="tcp-code">main.rt</button>
         <button id="show-trace" aria-pressed="false" aria-controls="tcp-trace" disabled>Trace <span id="event-count"></span></button>
@@ -17,10 +17,13 @@
     <div id="tcp-diagram">
       <div class="tcp-art">
         <svg class="tcp-drawing" viewBox="0 0 620 342" role="img" aria-labelledby="art-title" stroke="#252d2c" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
-          <title id="art-title">Alice watches a file. Bob saves a message. The same Rattle server pushes it to Alice and reads it from SQLite for Charlie.</title>
+          <title id="art-title">Live TCP connections from browser tabs to a Rattle server and SQLite inside one Durable Object.</title>
           <defs>
             <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M2 1l5 4-5 4" stroke="#e75116" stroke-width="1.6" />
+            </marker>
+            <marker id="push-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M2 1l5 4-5 4" stroke="#16724e" stroke-width="1.6"/>
             </marker>
             <g id="laptop" transform="translate(-56 -61)">
               <path fill="#d2d6d3" d="M35 78 41 28l7-3 55 13-5 45-5 4-30 11-37-11-2-5Z"/>
@@ -37,31 +40,7 @@
           <rect x="262" y="56" width="332" height="230" rx="12" fill="#fffef9" fill-opacity=".87" stroke="#909895" stroke-width="1.3" stroke-dasharray="5 5"/>
           <rect x="355" y="43" width="146" height="24" fill="#fafaf6" stroke="none"/>
           <text x="428" y="60" class="boundary">Durable Object</text>
-          <g class="tcp-client">
-            <circle cx="30" cy="58" r="12" stroke-width="1.25" fill="#fff"/>
-            <text x="30" y="63" class="id">A</text>
-            <g transform="translate(93 58) scale(.78)"><use href="#laptop"/></g>
-            <text x="93" y="105" class="tcp-name">Alice</text>
-            <text x="176" y="46" class="cmd">WATCH</text>
-          </g>
-          <g class="tcp-client">
-            <circle cx="30" cy="171" r="12" stroke-width="1.25" fill="#fff"/>
-            <text x="30" y="176" class="id">B</text>
-            <g transform="translate(93 171) scale(.78)"><use href="#laptop"/></g>
-            <text x="93" y="218" class="tcp-name">Bob</text>
-            <text x="176" y="159" class="cmd">PUT</text>
-          </g>
-          <g class="tcp-client">
-            <circle cx="30" cy="284" r="12" stroke-width="1.25" fill="#fff"/>
-            <text x="30" y="289" class="id">C</text>
-            <g transform="translate(93 284) scale(.78)"><use href="#laptop"/></g>
-            <text x="93" y="331" class="tcp-name">Charlie</text>
-            <text x="176" y="272" class="cmd">GET</text>
-          </g>
-          <path class="wire" id="wire-A" d="M134 58H217Q233 58 233 74V155Q233 171 249 171H305"/>
-          <path class="wire" id="wire-C" d="M134 284H217Q233 284 233 268V187Q233 171 249 171H305"/>
-          <path class="wire" id="wire-B" d="M134 171H305"/>
-          <path id="tcp-flow" />
+          <g id="tcp-peers"></g>
           <path id="tcp-storage" d="M400 171h60" />
           <text id="tcp-op" x="429" y="155" class="cmd"></text>
           <g id="tcp-guest" transform="translate(352 167) scale(1.14) translate(-220 -62)">
@@ -93,50 +72,42 @@
           <text x="510" y="258" class="tcp-sub" id="tcp-file">page</text>
         </svg>
       </div>
-      <div class="tcp-steps" role="group" aria-label="Inspect a step in this run">
-        <button class="trace-step" disabled><span>01</span><b>Alice watches the file</b><code>WATCH</code></button>
-        <button class="trace-step" disabled><span>02</span><b>Bob saves your message</b><code>write → fsync → rename</code></button>
-        <button class="trace-step" disabled><span>03</span><b>Rattle pushes it to Alice</b><code>UPDATE</code></button>
-        <button class="trace-step" disabled><span>04</span><b>Alice and Bob disconnect</b><code>epoll_wait</code></button>
-        <button class="trace-step" data-read disabled><span>05</span><b>Charlie reads it later</b><code>open → read</code></button>
+      <div class="room-view">
+        <div class="room-head">
+          <span id="room-status" role="status">Connecting</span>
+          <a id="open-tab" target="_blank" rel="noopener">Open second tab ↗</a>
+        </div>
+        <div class="room-file" aria-live="polite" aria-atomic="true">
+          <div class="room-label">Shared message <span id="saved-count"></span></div>
+          <bdi id="saved-value" tabindex="0"></bdi>
+          <div id="delivery"></div>
+        </div>
+        <div class="room-activity">
+          <div class="room-label">Server activity</div>
+          <ol id="live-events" aria-label="Latest server activity"></ol>
+        </div>
       </div>
     </div>
     <div id="tcp-code" hidden>
       <pre id="tcp-source" tabindex="0" aria-label="Rattle server source"></pre>
       <a href="https://github.com/irvinebroque/rattle/blob/main/rattle/examples/cloudflare_workers/server/src/main.rt">View full source on GitHub ↗</a>
     </div>
-    <div id="tcp-trace" aria-label="Recorded events" tabindex="0" hidden>
-      <table aria-label="Recorded file and socket calls">
+    <div id="tcp-trace" aria-label="Live events" tabindex="0" hidden>
+      <table aria-label="Latest file and socket calls">
         <thead><tr><th>#</th><th>Who</th><th>Call</th><th>Result</th></tr></thead>
         <tbody id="trace-body"></tbody>
       </table>
     </div>
     <form id="message-form">
-      <input id="message" spellcheck="false" aria-label="Message to save in an isolated file" value="Hello from Rattle!" required autocomplete="off" aria-describedby="demo-note" />
-      <button class="primary" type="submit" id="run-posix">Run POSIX demo <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></button>
+      <input id="message" spellcheck="false" aria-label="Message for this room" placeholder="Write a message…" required autocomplete="off" aria-describedby="demo-note" />
+      <button class="primary" type="submit" id="send-message" aria-label="Send message" disabled><span>Send<span class="send-detail"> message</span></span> <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></button>
     </form>
-    <div class="tcp-outcome" hidden>
-      <div id="trace-result" role="status">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-        <b id="result-label"></b>
-        <code><bdi id="saved-value"></bdi> <span id="saved-count"></span></code>
-      </div>
-      <div class="tcp-actions">
-        <button id="new-run">New run</button>
-        <button id="replay-trace" class="primary" title="Replay the recorded events at a slower speed">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.3 8A7 7 0 1 1 4 14"/></svg>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12m6-12v12"/></svg>
-          <span>Replay run</span>
-        </button>
-      </div>
-    </div>
   </article>
   <div class="tcp-caption">
-    <span id="demo-note" role="status">Alice gets the update as soon as Bob saves. Charlie can read it after they both leave.</span>
-    <div id="event-step" role="group" aria-label="Inspect individual events" hidden>
-      <button id="event-prev" aria-label="Previous event">←</button>
-      <code id="event-label" aria-live="polite"></code>
-      <button id="event-next" aria-label="Next event">→</button>
+    <span id="demo-note" role="status">Anyone with this room link can read and replace the message.</span>
+    <div class="room-links">
+      <button id="copy-room">Copy room link</button>
+      <button id="new-room">New room</button>
     </div>
   </div>
   <div class="tcp-access">
@@ -168,10 +139,10 @@
   </details>
   <div class="tcp-details">
     <div>
-      <h2>How does Alice get the update?</h2>
-      <p>Everyone connects to the same Durable Object. Inside it, one Rattle program keeps the open sockets and remembers who’s watching. When Bob saves the file, Rattle sends <code>UPDATE</code> over Alice’s original connection. She never asks for the file.</p>
-      <p>Charlie joins after they leave. His <code>GET</code> makes Rattle open <code>page</code> and read the message from the object’s SQLite storage. The file survives a restart. The list of watchers lives in memory.</p>
-      <p>Each run uses a private room. The diagram replays its recorded calls at reading speed. Select a step, then open <strong>Trace</strong> or <strong>main.rt</strong> to see what ran.</p>
+      <h2>How did the other tab get the message?</h2>
+      <p>Each tab opens a WebSocket to the same Durable Object. The object gives that tab its own TCP connection to a single Rattle server. The tab subscribes with <code>WATCH</code> and reads the current file with <code>GET</code>.</p>
+      <p>Send a message and Rattle handles the <code>PUT</code>, saves the file and sends <code>UPDATE</code> to the other open sockets. The diagram shows the actual socket and file calls. Select an activity to inspect the trace, then open <strong>main.rt</strong> to see the code.</p>
+      <p>Rattle keeps subscriptions in memory. SQLite keeps the latest message across restarts. Rooms expire after a day without an open tab.</p>
       <a class="tcp-blog" href="https://blog.cloudflare.com/rust-workers-emscripten-target/">Read Guy Bedford and Mitch Foley’s post on Rust and Minecraft on Workers ↗</a>
     </div>
     <div id="linux">

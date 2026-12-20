@@ -27,12 +27,12 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   box-shadow: 0 2px 5px #20212406;
   overflow: hidden;
 }
-.tcp-bar, .tcp-caption, .tcp-outcome, .tcp-actions, #message-form, #public-form, #event-step,
-#trace-result, #tcp-online, #tcp-command, .tcp-access, #copy-tcp, .tcp-connection {
+.tcp-bar, .tcp-caption, .room-head, #message-form, #public-form, .room-links,
+#tcp-online, #tcp-command, .tcp-access, #copy-tcp, .tcp-connection {
   display: flex;
   align-items: center;
 }
-.tcp-bar, .tcp-caption, .tcp-outcome, #message-form { justify-content: space-between; gap: 16px; }
+.tcp-bar, .tcp-caption, #message-form { justify-content: space-between; gap: 16px; }
 .tcp-bar { padding: 0 29px; min-height: 74px; border-bottom: 1px solid var(--line); }
 .tcp-bar h2 { font-weight: 620; font-size: 24px; }
 .tcp-views { display: flex; gap: 26px; align-self: stretch; }
@@ -54,51 +54,41 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 .tcp-drawing .tcp-sub { font-size: 12px; fill: #626a67; }
 .tcp-drawing .boundary { font-weight: 550; fill: #49514e; }
 .tcp-drawing .tcp-node { font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -.3px; }
-.tcp-drawing .id { font-weight: 600; }
-.tcp-drawing .tcp-name { font: 550 13px -apple-system, BlinkMacSystemFont, sans-serif; }
-.tcp-drawing .cmd { font-size: 12px; fill: #5b6362; font-weight: 500; }
-.tcp-drawing .wire, #tcp-storage { stroke: #9da5a3; stroke-width: 1.45; stroke-dasharray: 4 5; }
-.tcp-drawing .wire.connected { stroke: #cd8358; stroke-dasharray: none; }
-.tcp-client.current circle { fill: var(--orange); stroke: var(--orange); }
-.tcp-client.current .cmd, #tcp-op { fill: #b53708; font-weight: 650; }
-#tcp-flow, #tcp-storage.active { stroke: #e75116; stroke-width: 2.5; stroke-dasharray: none; marker-end: url(#flow-arrow); }
-.returning #tcp-flow, .returning #tcp-storage.active { marker-end: none; marker-start: url(#flow-arrow); }
-
+.tcp-drawing .tcp-name { font: 550 14px -apple-system, BlinkMacSystemFont, sans-serif; }
+.tcp-drawing .mine { font-weight: 700; }
+.tcp-drawing .cmd { fill: #616764; font-size: 12px; font-weight: 550; }
+.tcp-drawing .wire, #tcp-storage { stroke: #929b97; stroke-width: 1.5; stroke-dasharray: 4 5; }
+.wire.out, #tcp-storage.saving { stroke: #e75116; stroke-width: 2.4; stroke-dasharray: none; marker-end: url(#flow-arrow); }
+.wire.in, #tcp-storage.reading { stroke: var(--green); stroke-width: 2.4; stroke-dasharray: none; marker-start: url(#push-arrow); }
+.wire.out ~ .cmd { fill: #bc4009; }
+.wire.in ~ .cmd, .kept #tcp-file { fill: var(--green); font-weight: 650; }
 #tcp-kept { display: none; }
 .kept #tcp-kept { display: block; }
-.kept #tcp-file { fill: var(--green); font-weight: 650; }
-.tcp-steps { display: flex; flex-direction: column; padding: 10px 20px; }
-.trace-step {
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  align-items: center;
-  gap: 3px 17px;
-  padding: 7px 18px;
-  flex: 1;
-  border-radius: 8px;
-  position: relative;
-  text-align: left;
-}
-.trace-step span {
-  grid-row: span 2;
-  font: 12px/26px var(--mono);
-  border: 1px solid var(--line);
-  text-align: center;
-  border-radius: 50%;
-  color: var(--sub);
-  background: white;
-  z-index: 1;
-}
-.trace-step:not(:last-child)::after { content: ""; position: absolute; left: 31.5px; top: 50%; height: 100%; border-left: 1px solid var(--line); }
-.trace-step b, #trace-result b { font-size: 16px; font-weight: 595; letter-spacing: -.26px; }
-.trace-step b { align-self: end; }
-.trace-step code { font-size: 13px; color: var(--sub); align-self: start; }
-.trace-step:disabled { opacity: 1; cursor: default; }
-.trace-step:enabled:not([aria-pressed=true]):hover { background: #f8f8f6; }
-.trace-step[aria-pressed=true] { background: #fff1e8; }
-.trace-step[aria-pressed=true] span { background: var(--orange); color: #261707; border-color: var(--orange); }
-.trace-step[aria-pressed=true] code { color: #9a3108; }
-.tcp-outcome, #message-form { padding: 21px 29px; border-top: 1px solid var(--line); }
+.room-view { padding: 22px 28px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.room-head { justify-content: space-between; gap: 8px; }
+#room-status { color: var(--sub); font: 13px var(--mono); }
+#room-status:before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 100%; background: #df9426; }
+#room-status.connected { color: var(--green); }
+#room-status.connected:before { background: #1a9563; }
+#open-tab { font-weight: 570; font-size: 14px; color: var(--ink); border: 1px solid #ccd0cc; padding: 6px 11px; border-radius: 7px; }
+#open-tab:hover { background: #fafaf6; }
+.room-label { font: 12px/1.5 var(--mono); color: var(--sub); text-transform: uppercase; letter-spacing: .055em; }
+#saved-count { float: right; text-transform: none; letter-spacing: 0; }
+#saved-value { display: block; font-size: 23px; letter-spacing: -.65px; line-height: 1.25; font-weight: 600; margin: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 92px; overflow: auto; }
+#saved-value.empty { color: #626866; font-weight: 480; }
+#delivery { color: var(--sub); font-size: 14px; }
+.room-activity { border-top: 1px solid var(--line); padding-top: 17px; margin-top: auto; }
+#live-events { list-style: none; padding: 0; margin: 8px 0 0; min-height: 99px; }
+#live-events li, #live-events button { display: flex; align-items: center; text-align: left; width: 100%; line-height: 33px; gap: 13px; font-size: 15px; }
+#live-events button:hover { color: #bc4009; }
+#live-events code { font: 12px/1.7 var(--mono); text-align: center; border-radius: 4px; color: #48504e; background: #f2f3ef; min-width: 61px; }
+#live-events li:last-child code { color: #ab3809; background: #fff0e7; }
+#message-form { padding: 21px 29px; border-top: 1px solid var(--line); }
+.tcp-demo .primary { font-size: 15px; font-weight: 600; padding: 11px 18px; min-width: 152px; }
+.tcp-caption { font-size: 13px; margin: 12px 1px 22px; color: var(--sub); min-height: 34px; }
+.room-links { gap: 20px; }
+.room-links button { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.room-links button:hover { color: #bc4009; }
 #message, #public-message {
   padding: 10px 13px;
   background: #fcfcfb;
@@ -108,24 +98,6 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   min-width: 0;
   flex: 1;
 }
-#trace-result { gap: 10px; flex-wrap: wrap; color: var(--green); min-width: 0; }
-#trace-result.pending { color: var(--sub); }
-#trace-result.pending svg { visibility: hidden; }
-#trace-result svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; }
-#trace-result code { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin-left: 9px; padding-left: 19px; border-left: 1px solid var(--line); }
-#saved-count { color: var(--sub); white-space: nowrap; }
-.tcp-actions { gap: 20px; }
-#new-run { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; white-space: nowrap; }
-.tcp-demo .primary { font-size: 15px; font-weight: 600; padding: 11px 18px; min-width: 152px; }
-#replay-trace.playing svg:first-child, #replay-trace:not(.playing) svg:last-of-type { display: none; }
-.tcp-caption { font-size: 13px; margin: 12px 1px 22px; color: var(--sub); min-height: 34px; }
-#demo-note.failure { color: #a13c18; }
-#event-step { gap: 10px; }
-#event-label { font-size: 12px; text-align: center; overflow-wrap: anywhere; }
-#event-step button { border: 1px solid var(--line); padding: 3px 8px; font-size: 16px; border-radius: 6px; background: white; }
-#event-step button:disabled { opacity: .5; cursor: default; }
-#event-step button:enabled:hover { background: #eeefe9; }
-
 #tcp-code, #tcp-trace { height: 374px; }
 #tcp-code { display: flex; flex-direction: column; background: #1d2426; color: #eff4f2; }
 #tcp-source { overflow: auto; scrollbar-color: #4e555a transparent; padding: 16px 0; flex: 1; }
@@ -204,11 +176,6 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 @media (max-width: 1020px) {
   .top { gap: 20px; }
   nav { gap: 15px; }
-  .tcp-steps { padding: 12px; }
-  .trace-step { gap: 3px 11px; padding: 7px 10px; }
-  .trace-step:not(:last-child)::after { left: 23.5px; }
-  .trace-step code { font-size: 12px; }
-  .trace-step b { font-size: 15px; }
   .tcp-bar h2 { font-size: 21px; }
 }
 @media (max-width: 880px) {
@@ -222,15 +189,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   #tcp-diagram { grid-template-columns: 100%; }
   .tcp-art { border-right: 0; border-bottom: 1px solid var(--line); }
   .tcp-drawing { max-width: 586px; }
-  .tcp-steps { display: flex; gap: 0; }
-  .trace-step { grid-template-columns: 28px 1fr auto; gap: 11px; }
-  .trace-step span { grid-row: auto; }
-  .trace-step b, .trace-step code { align-self: center; }
-  .trace-step { padding: 6px 10px; }
-  .trace-step:not(:last-child)::after { display: none; }
-  .tcp-outcome, #message-form { padding: 16px 19px; }
-  #trace-result { display: grid; grid-template-columns: 22px auto; gap: 3px 10px; }
-  #trace-result code { grid-column: 2; margin: 0; padding: 0; border: 0; font-size: 13px; }
+  #message-form { padding: 16px 19px; }
   .tcp-caption { flex-wrap: wrap; gap: 8px; }
   .tcp-details { grid-template-columns: 1fr; gap: 24px; }
   .tcp-access { flex-direction: column; align-items: flex-start; padding: 25px 0; gap: 16px; }
@@ -245,27 +204,20 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; padding-top: 8px; }
   nav a { font-size: 14px; line-height: 40px; }
   #server-title { font-size: clamp(30px, 8.6vw, 44px); line-height: 1.08; }
+  #server .intro { margin: 21px 0 16px; }
   #server .intro p { line-height: 1.45; }
   .tcp-bar { display: block; padding: 16px 16px 0; }
   .tcp-bar h2 { font-size: clamp(17px, 5.1vw, 21px); }
   .tcp-views { height: 43px; gap: 20px; }
   .tcp-views button { font-size: 12px; }
   .tcp-drawing .tcp-node { font-size: 20px; }
-  .tcp-drawing .boundary, .tcp-drawing .id, .tcp-drawing .tcp-name { font-size: 17px; }
+  .tcp-drawing .boundary, .tcp-drawing .tcp-name { font-size: 17px; }
   .tcp-drawing .tcp-sub, .tcp-drawing .cmd { font-size: 16px; }
-  .tcp-steps { padding: 6px 9px; }
-  .trace-step { padding: 6px 5px; grid-template-columns: 23px 1fr auto; gap: 7px; border-radius: 6px; }
-  .trace-step span { grid-row: auto; font-size: 10px; line-height: 21px; }
-  .trace-step b { align-self: center; font-size: 13px; }
-  .trace-step code { align-self: center; font-size: 10.5px; letter-spacing: -.35px; white-space: nowrap; }
-  #message-form, .tcp-outcome { display: grid; grid-template-columns: 1fr; gap: 11px; padding: 14px; }
+  #message-form { gap: 8px; padding: 12px; }
+  .tcp-demo .primary { min-width: auto; gap: 5px; }
+  .send-detail { display: none; }
   #message, #public-message, #tcp-input { font-size: 16px; }
   #message, .tcp-demo .primary { padding: 9px 13px; }
-  .tcp-actions { justify-content: space-between; }
-  #trace-result b { font-size: 15px; }
-  #trace-result code, .tcp-caption { font-size: 12px; }
-  #event-step { width: 100%; justify-content: space-between; gap: 4px; }
-  #event-label { font-size: 11px; }
   #tcp-source { font-size: 11.5px; padding: 14px 0; }
   #tcp-source .line { padding: 0 10px 0 38px; line-height: 1.5; }
   #tcp-source .line::before { left: 6px; }
@@ -282,7 +234,29 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
 }
 @media (max-width: 380px) {
   .brand span { display: none; }
-  .trace-step { grid-template-columns: 23px 1fr; gap: 0 9px; }
-  .trace-step span { grid-row: span 2; }
   #tcp-code { height: 495px; }
+}
+@media (max-width: 1020px) {
+  .room-view { padding: 18px; gap: 17px; }
+  #live-events li, #live-events button { font-size: 14px; gap: 9px; }
+}
+@media (max-width: 880px) {
+  .room-view { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; }
+  .room-head { grid-column: 1 / -1; }
+  .room-activity { border: 0; padding: 0; margin: 0; }
+  #live-events { min-height: 0; }
+  #saved-value { font-size: 19px; max-height: 74px; }
+}
+@media (max-width: 650px) {
+  .room-view { display: flex; padding: 13px 16px; gap: 12px; }
+  #open-tab { font-size: 13px; padding: 5px 9px; }
+  #room-status, #delivery, .tcp-caption { font-size: 12px; }
+  .room-label { font-size: 11px; }
+  #saved-value { margin: 4px 0; }
+  .room-activity { border-top: 1px solid var(--line); padding-top: 9px; }
+  .room-activity .room-label { display: none; }
+  #live-events { margin: 0; }
+  #live-events li, #live-events button { line-height: 25px; font-size: 13px; }
+  #live-events code { font-size: 11px; min-width: 55px; }
+  .tcp-caption { margin-top: 10px; }
 }

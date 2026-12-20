@@ -4,7 +4,7 @@ All TCP clients in a room reach a single [Rattle program](src/main.rt). It keeps
 
 ## Try it live
 
-[Run the POSIX demo](https://rattle-wasm-echo.roundtrip.workers.dev/) to see an isolated room. To use the public room, open two terminals and run this command in each.
+[Open the homepage](https://rattle-wasm-echo.roundtrip.workers.dev/) and choose **Open second tab**. Send a message in one tab and watch it arrive in the other. To try the separate public room, open two terminals and run this command in each.
 
 ```sh
 nc rattle.roundtrip.cloud 7000
@@ -16,9 +16,17 @@ nc rattle.roundtrip.cloud 7000
 
 **This file is public, anyone can replace it, and TCP is unencrypted.** You can also publish from the homepage’s **Browser terminal**. It opens a short connection per command, so use an interactive TCP client to keep watching.
 
-## What the experiment measures
+## Live rooms
 
-The [homepage](../src/web/server.html) sends your message to [`POST /api/posix`](../src/experiment.ts). A Worker opens three TCP connections through the same Durable Object binding that receives public traffic. Each run gets a private room. Its SQLite storage is cleared afterward.
+Each [homepage](../src/web/server.html) tab opens a WebSocket at `/api/live`. The room key comes from the URL fragment and travels in the WebSocket handshake. A browser stores its default key locally so opening the homepage twice joins the same room. **Copy room link** invites another browser. Anyone with the link can read or replace the message. **New room** creates a new key.
+
+The [WebSocket bridge](live.ts) opens a dedicated TCP connection per tab via the Durable Object binding. It sends `WATCH` and `GET` on connect. Submitting a line of up to 640 UTF-8 bytes sends `PUT`. Rattle writes the file, waits for a commit, pushes `UPDATE` to the other subscribers and replies `OK` to the writer. Each subscriber receives the bytes from its own TCP stream. The bridge shares the client list and call observations across tabs.
+
+The [diagram](../src/web/server-trace.js) updates when the server returns to `epoll_wait`. Select an activity to inspect the call in **Trace**, then open **main.rt** to see the relevant Rattle code. Each tab retains the latest 200 calls. Closing a tab closes its TCP connection and removes it from the diagram. After a disconnect the browser reconnects, subscribes again and reads the latest message from SQLite. It never automatically resends a write. A Durable Object alarm clears the room after a day with no connected tabs.
+
+## Repeatable TCP checks
+
+The separate [`POST /api/posix` test](../src/experiment.ts) opens three TCP connections through the same Durable Object binding that receives public traffic. Each run gets an isolated room. Its SQLite storage is cleared afterward.
 
 1. Alice sends a complete `WATCH` command. Rattle registers her subscription, sends `WATCHING` and goes back to `epoll_wait`.
 2. Bob sends `PUT`. Rattle writes `next`, calls `fsync`, closes the file and renames it to `page`. The host waits for `storage.sync()` before any reply or notification goes out.
@@ -28,7 +36,7 @@ The [homepage](../src/web/server.html) sends your message to [`POST /api/posix`]
 
 The [runtime](../../../compiler/backend/codegen/emscripten/runtime.h) records operations at the Emscripten libc boundary. The room tracks accepted sockets until close, so a reused descriptor gets a new session ID. Session 0 refers to the server. The trace checks require a single Wasm startup, one listener, three accepts and a server push on the original socket after the storage commit. The push must precede Alice’s next input.
 
-The [diagram](../src/web/server-trace.js) replays these events at reading speed. On success, `milestones` contains zero-based indices into `events` for the subscription acknowledgement, commit, payload send, idle wait and file read. Select a step, then inspect **Trace** or **main.rt**. Replay makes no further requests. The demo covers a POSIX subset plus Linux epoll. It runs in one active object. A separate test below checks recovery after a restart.
+On success, `milestones` contains zero-based indices into `events` for the subscription acknowledgement, commit, payload send, idle wait and file read. The demo covers a POSIX subset plus Linux epoll. It runs in one active object. A separate test below checks recovery after a restart.
 
 **Replay Linux tests** uses `POST /api/posix/linux` to replay [the fixtures](cases.json) in another isolated room. The [native test](../scripts/native-server.mjs) checks the same bytes over Linux loopback in CI. Only the Workers side runs on demand.
 
@@ -68,7 +76,7 @@ Terminate each command with LF or CRLF. The server rejects ASCII control charact
 | `QUIT` | `BYE` and EOF |
 | Unknown command | `ERR command` |
 
-A connection stops after 64 commands. A line longer than 1,024 bytes excluding LF gets `ERR length` and EOF. The room admits up to eight clients. Workers closes idle connections after 60 seconds. The server drops a slow subscriber if a nonblocking write fails. Reconnect and use `GET` to catch up, then `WATCH` to subscribe again. Public TCP clients share the page in room `main`. For a trusted private binding named `RATTLE`, a caller can use `env.RATTLE.connect("server.internal:7000", { allowHalfOpen: true })`.
+A connection stops after 64 commands. A line longer than 1,024 bytes excluding LF gets `ERR length` and EOF. The room admits up to eight clients. The public service closes idle connections after 60 seconds. Live rooms hold their TCP connections open while the WebSockets are connected, subject to the same command limit. The server drops a slow subscriber if a nonblocking write fails. Reconnect and use `GET` to catch up, then `WATCH` to subscribe again. Public TCP clients share the page in room `main`. For a trusted private binding named `RATTLE`, a caller can use `env.RATTLE.connect("server.internal:7000", { allowHalfOpen: true })`.
 
 The [demo Worker](../src/index.ts) exports this TCP handler alongside the website. [Each public terminal command](../src/tcp.ts) uses the Worker's own TCP service binding. External clients reach the same handler through a [Spectrum application](https://developers.cloudflare.com/spectrum/how-to/route-traffic-to-a-worker/). [Deploy the combined site](../README.md#deploy-observe-and-benchmark) from the parent directory. The standalone build and tests here do not configure public ingress.
 

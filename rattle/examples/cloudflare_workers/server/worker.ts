@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { createServer } from "node:net";
 import { onVolume, type Volume } from "./mount";
+import { LiveRoom, livePrefix } from "./live";
 import instantiate from "./build/server.mjs";
 import program from "./build/server.wasm";
 
@@ -23,29 +24,28 @@ type Guest = {
 };
 
 const port = 7000;
-const active = new AsyncLocalStorage<EventEmitter>();
+const active = new AsyncLocalStorage<{ server: EventEmitter; live: boolean }>();
 const listener = createServer({ allowHalfOpen: true, pauseOnConnect: true }, client => {
   const receiver = active.getStore();
   if (!receiver) return client.destroy();
-  client.setTimeout(60_000, () => client.destroy());
-  receiver.emit("connection", client);
+  if (!receiver.live) client.setTimeout(60_000, () => client.destroy());
+  receiver.server.emit("connection", client);
 });
 listener.listen(port);
 
 // Session numbers follow accepted sockets, including when an fd is reused.
 // A single Rattle turn starts at a socket read. File operations belong to
 // that turn, but sends belong to the recipient, which can be a different peer.
-function traceRoom(events: Observation[]): Recorder {
+function traceRoom(observe: (event: Observation) => void): Recorder {
   const sockets = new Map<number, number>();
   let next = 0;
   let turn = 0;
   return (call, fd, result, path, to) => {
-    if (events.length >= 256) return;
     if (call === "accept" && result >= 0) sockets.set(result, ++next);
     if (call === "read" && sockets.has(fd)) turn = sockets.get(fd)!;
     if (call === "epoll_wait") turn = 0;
     const session = call === "accept" ? sockets.get(result) : sockets.get(fd) ?? turn;
-    events.push({ session: session ?? 0, call, fd, result, path: path || undefined, to: to || undefined });
+    observe({ session: session ?? 0, call, fd, result, path: path || undefined, to: to || undefined });
     if (call === "close" && result === 0) sockets.delete(fd);
   };
 }
@@ -54,6 +54,30 @@ export class Room extends DurableObject {
   private listening?: Promise<EventEmitter>;
   private readonly connections = new Set<Socket>();
   private readonly trace: Observation[] = [];
+  private live?: LiveRoom;
+
+  private expireLater() {
+    return this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const name = this.ctx.id.name;
+    if (!name?.startsWith(livePrefix) || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return new Response(null, { status: 404 });
+    }
+    this.live ??= new LiveRoom(() => this.ctx.waitUntil(this.expireLater()));
+    if (!this.live.size) await this.expireLater();
+    const room = this.ctx.exports.Room.getByName(name);
+    return this.live.upgrade(() => room.connect("room.internal:7000", { allowHalfOpen: true }));
+  }
+
+  async alarm() {
+    if (!this.ctx.id.name?.startsWith(livePrefix)) return;
+    if (this.live?.size) return this.expireLater();
+    this.live = undefined;
+    this.listening = undefined;
+    await this.ctx.storage.deleteAll();
+  }
 
   // Only the browser experiment creates these one-use, private rooms.
   private get experiment() {
@@ -71,7 +95,10 @@ export class Room extends DurableObject {
   // hands its socket to this same SOCKFS listener, even after a quiet period.
   private startServer() {
     const ready = Promise.withResolvers<EventEmitter>();
-    const record = this.experiment ? traceRoom(this.trace) : undefined;
+    const record = this.live || this.experiment ? traceRoom(event => {
+      if (this.live) this.live.observe(event);
+      else if (this.trace.length < 256) this.trace.push(event);
+    }) : undefined;
     class Server extends EventEmitter {
       listen(address: { port: number }) {
         if (address.port !== port) throw new Error("Unexpected listen address");
@@ -122,7 +149,7 @@ export class Room extends DurableObject {
     this.connections.add(socket);
     try {
       const server = await (this.listening ??= this.startServer());
-      await active.run(server, () => handleAsNodeConnection(socket));
+      await active.run({ server, live: !!this.live }, () => handleAsNodeConnection(socket));
     } finally {
       this.connections.delete(socket);
       await socket.close().catch(() => {});

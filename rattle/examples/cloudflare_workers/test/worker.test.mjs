@@ -398,6 +398,69 @@ test("the demo sends a bounded line over TCP and opens a fresh connection to rea
   }
 });
 
+test("a live room streams Rattle updates, commits and presence over separate sockets", { timeout: 20000 }, async context => {
+  const endpoint = new URL("/api/live", url);
+  assert.equal((await send({}, endpoint)).status, 426);
+  endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
+  const room = crypto.randomUUID();
+  async function connect(key = room) {
+    const socket = new WebSocket(endpoint, ["rattle", "room." + key]);
+    context.after(() => socket.close());
+    const messages = on(socket, "message", { signal: context.signal });
+    const events = [];
+    async function read(type) {
+      for (;;) {
+        const frame = JSON.parse((await messages.next()).value[0].data);
+        if (frame.type === "events") events.push(...frame.events);
+        if (frame.type === type) return frame;
+      }
+    }
+    const { id, page } = await read("ready");
+    assert.equal(socket.protocol, "rattle");
+    return { socket, id, page, read, events };
+  }
+
+  const a = await connect();
+  assert.equal(a.page, null);
+  assert.deepEqual((await a.read("presence")).clients, [a.id]);
+  const b = await connect();
+  assert.deepEqual((await a.read("presence")).clients, [a.id, b.id]);
+  const text = "on the wire • " + crypto.randomUUID();
+  b.socket.send(text);
+  assert.deepEqual(await a.read("message"), { type: "message", via: "UPDATE", from: b.id, text });
+  assert.deepEqual(await b.read("message"), { type: "message", via: "OK", from: b.id, text });
+  const c = await connect();
+  assert.equal(c.page, text);
+  assert.deepEqual((await a.read("presence")).clients, [a.id, b.id, c.id]);
+  assert.equal(a.events.filter(e => e.call === "wasm.start").length, 1);
+  const committed = a.events.findIndex(e => e.call === "storage.sync" && e.session === b.id);
+  assert.ok(committed >= 0);
+  const pushed = a.events.findIndex((e, i) => i > committed && e.call === "send" && e.session === a.id);
+  assert.ok(pushed > committed);
+  assert.ok(!a.events.slice(committed, pushed).some(e => e.call === "read" && e.session === a.id));
+
+  // Simultaneous writers must see the same total order as the third subscriber.
+  a.socket.send("first contender");
+  b.socket.send("second contender");
+  const deliveries = await Promise.all([a, b, c].map(async peer => [await peer.read("message"), await peer.read("message")]));
+  const order = deliveries[2].map(reply => reply.text);
+  assert.deepEqual([...order].sort(), ["first contender", "second contender"]);
+  for (const [i, peer] of [a, b, c].entries()) {
+    assert.deepEqual(deliveries[i].map(reply => reply.text), order);
+    for (const reply of deliveries[i]) {
+      const from = reply.text === "first contender" ? a : b;
+      assert.equal(reply.from, from.id);
+      assert.equal(reply.via, from === peer ? "OK" : "UPDATE");
+    }
+  }
+  const closed = once(c.socket, "close");
+  c.socket.send("two\nlines");
+  assert.equal((await closed)[0].code, 1008);
+  assert.deepEqual((await a.read("presence")).clients, [a.id, b.id]);
+  assert.equal((await connect()).page, order[1]);
+  assert.equal((await connect(crypto.randomUUID())).page, null);
+});
+
 test("the POSIX demo traces real overlapping clients in isolated rooms", async () => {
   const endpoint = "/api/posix";
   const submit = body => send({ method: "POST", body }, endpoint);
