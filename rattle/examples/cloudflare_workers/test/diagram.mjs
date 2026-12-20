@@ -26,6 +26,9 @@ export async function checkDiagram(page, checkWidth) {
     if (req.url().endsWith("/api/posix")) calls.push(req.url());
   });
   assert.equal(await roster(page, 1), "Tab 1 · you");
+  await page.locator("#live-events button").filter({ hasText: "found no file" }).click();
+  assert.match(await page.locator("#trace-body [aria-current]").innerText(), /open\(page\)\s+ENOENT/);
+  await page.locator("#show-diagram").click();
   const link = page.url();
   assert.match(link, /#server\/[0-9a-f-]{36}$/);
   const opened = context.waitForEvent("page");
@@ -82,6 +85,9 @@ export async function checkDiagram(page, checkWidth) {
   assert.match(await tab.locator("#delivery").textContent(), /SQLite/);
   await tab.evaluate(() => window.liveSocket.close());
   await roster(page, 1);
+  // The server can notify the other tab before the local close handshake
+  // finishes. Wait for the new subscription on the uninterrupted connection.
+  await roster(page, 2);
   assert.notEqual(await roster(tab, 2), previous);
   assert.equal(await tab.locator("#saved-value").textContent(), max);
   assert.equal(await page.locator("#trace-body tr").filter({ hasText: "storage.sync" }).count(), 2);

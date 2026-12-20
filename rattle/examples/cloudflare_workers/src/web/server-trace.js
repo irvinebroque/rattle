@@ -10,7 +10,7 @@ export function activity(events) {
     const id = opened.session;
     const subscribed = events.find(e => e.session === id && e.call === "send" && e.result > 0);
     if (subscribed) lines.push(["WATCH", `Tab ${id} subscribed`, subscribed]);
-    lines.push(["GET", opened.result === -2 ? "The file is empty" : `Tab ${id} read ${bytes} B`, reads.at(-1) || opened]);
+    lines.push(["GET", opened.result === -2 ? `Tab ${id} found no file` : `Tab ${id} read ${bytes} B`, reads.at(-1) || opened]);
     flow = { reader: id, bytes, empty: opened.result === -2 };
   }
   const commit = events.find(e => e.call === "storage.sync");

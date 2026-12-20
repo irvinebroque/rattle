@@ -255,7 +255,7 @@ body:has(#server:not([hidden])) .wrap { max-width: 1096px; }
   #saved-value { margin: 4px 0; }
   .room-activity { border-top: 1px solid var(--line); padding-top: 9px; }
   .room-activity .room-label { display: none; }
-  #live-events { margin: 0; }
+  #live-events { margin: 0; min-height: 75px; }
   #live-events li, #live-events button { line-height: 25px; font-size: 13px; }
   #live-events code { font-size: 11px; min-width: 55px; }
   .tcp-caption { margin-top: 10px; }
