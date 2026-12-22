@@ -27,6 +27,8 @@ jobs:
           emsdk/emsdk activate 7.0.5
           source emsdk/emsdk_env.sh
           bin/rattle matrix --worker-fixtures --out-dir results
+          bin/rattle matrix --compare-direct --out-dir results \
+            programs/levels/claim programs/allowing/frugal programs/allowing/marked programs/importing
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -46,11 +48,14 @@ jobs:
           console.log(`## ${rows.filter(row => row.result === 'match').length} matches / ${rows.length} upstream programs`);
           console.log('| Program | Result | Wasm bytes |\n|---|---|---:|');
           for (const row of rows) console.log(`| ${row.program} | ${row.result} | ${row.bytes ?? '—'} |`);
+          const probes = JSON.parse(readFileSync('results/compatibility-probe.json'));
+          console.log('\n## Direct Wasm comparison\n\n| Program | LLVM bytes | Direct bytes | Direct vs Linux |\n|---|---:|---:|---|');
+          for (const row of probes) console.log(`| ${row.program} | ${row.bytes ?? '—'} | ${row.direct?.bytes ?? '—'} | ${row.direct?.result ?? 'not run'} |`);
           JS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: upstream-compatibility
-          path: results/compatibility.json
+          path: results/compatibility*.json
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -101,6 +106,10 @@ jobs:
         run: |
           source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
           npm run wasm
+      - name: Compare LLVM and direct Wasm exports against Linux
+        run: |
+          source "$GITHUB_WORKSPACE/emsdk/emsdk_env.sh"
+          npm run exports
       - name: Check reproducibility against the committed build
         run: git diff --exit-code -- build
       - name: Run workerd HTTP tests

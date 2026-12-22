@@ -4,7 +4,9 @@
 //! never chooses a Rattle field offset, enum tag or pointer width. Aggregate
 //! reads and writes use memcpy so even unaligned projections are legal.
 mod data;
+mod direct;
 mod dispatch;
+mod exports;
 use dispatch::Slot;
 mod ops;
 mod values;
@@ -25,6 +27,7 @@ type Items<T> = IdVec<(), (ItemId, (Name, T))>;
 type Unit = (Items<PackedFunction>, Items<PackedDeclaration>);
 type Verdict = ((CompilationConfig, ItemId), (IdVec<(), Unit>, Rope));
 type Instance = (ItemId, Vec<Concrete>);
+type Functions = HashMap<ItemId, (Name, PackedFunction)>;
 
 struct Module<'a> {
     types: Types<'a>,
@@ -98,19 +101,30 @@ impl Module<'_> {
         intern(&mut self.functions, (id, args))
     }
 
-    fn emit(&mut self, index: usize, packed: &PackedFunction) {
-        let f = packed.get();
+    fn frame(&mut self, index: usize, generics: &Generics) -> Frame {
         let env = self
             .types
-            .instantiate(&f.generics, &self.functions[index].1)
+            .instantiate(generics, &self.functions[index].1)
             .unwrap();
-        let mut frame = Frame {
+        Frame {
             env,
             locals: Vec::new(),
             labels: Vec::new(),
             serial: 0,
+        }
+    }
+
+    fn emit(&mut self, index: usize, packed: &PackedFunction, export: Option<&String>) {
+        let f = packed.get();
+        let mut frame = self.frame(index, &f.generics);
+        let linkage = match export {
+            Some(name) => format!("__attribute__((export_name(\"{name}\")))"),
+            None => String::from("static"),
         };
-        let mut signature = format!("static {} f{index}(", self.ctype(frame.resolve(f.result)));
+        let mut signature = format!(
+            "{linkage} {} f{index}(",
+            self.ctype(frame.resolve(f.result))
+        );
         for ty in f.parameters {
             let n = frame.locals.len();
             if n != 0 {
@@ -168,6 +182,23 @@ impl Module<'_> {
 }
 
 fn main() {
+    let mut args = std::env::args().skip(1);
+    let backend = args.next().unwrap_or_default();
+    if backend == "wrappers" {
+        exports::wrappers(
+            args.next().unwrap(),
+            args.next().unwrap() == "1",
+            args.collect(),
+        );
+        return;
+    }
+    let exports: Vec<String> = args.collect();
+    let library = !exports.is_empty();
+    assert!(if library {
+        backend == "llvm" || backend == "direct"
+    } else {
+        backend.is_empty() || backend == "direct"
+    });
     let bytes = fs::read("program.mir").unwrap();
     let Ok(((config, entry), (units, _))) = encoding::from_bytes::<Verdict>(&bytes) else {
         panic!("cannot decode checked verdict");
@@ -192,7 +223,11 @@ fn main() {
     }
     let mut m = Module {
         types: Types::new(&items),
-        functions: vec![(entry, Vec::new())],
+        functions: if library {
+            exports::roots(&functions, &exports)
+        } else {
+            vec![(entry, Vec::new())]
+        },
         data: Vec::new(),
         tables: Vec::new(),
         opened_at: None,
@@ -205,6 +240,19 @@ fn main() {
         code: String::new(),
         init: String::new(),
     };
+    if backend == "direct" {
+        if library {
+            direct::emit(&mut m, &functions, &exports);
+        } else {
+            let start = functions.get(&entry).unwrap().1.get();
+            assert!(
+                start.parameters.len() == 0 && matches!(start.result, Ty::Int(mir::IntTy::U8)),
+                "unsupported direct Wasm program entry; expected fn() -> u8"
+            );
+            direct::emit(&mut m, &functions, &[String::from("_start")]);
+        }
+        return;
+    }
     // Calls append new monomorphizations to this queue. A function can
     // refer back to its own index even before its body is complete.
     let mut i = 0;
@@ -213,7 +261,7 @@ fn main() {
     while i < m.functions.len() {
         while i < m.functions.len() {
             let (_, packed) = functions.get(&m.functions[i].0).unwrap();
-            m.emit(i, packed);
+            m.emit(i, packed, exports.get(i));
             i += 1;
         }
         m.wire(rows, cols);
@@ -278,9 +326,20 @@ fn main() {
     }
     out.push_str(&m.declarations);
     out.push_str(&m.code);
-    out.push_str("int rattle_main(void) {\n");
-    out.push_str(&m.init);
-    out.push_str("return f0();\n}\n");
+    if library {
+        assert!(
+            !m.inputs
+                && !m.threads
+                && m.data.is_empty()
+                && m.tables.is_empty()
+                && m.init.is_empty(),
+            "Wasm libraries do not support host inputs, threads, statics or dispatch tables"
+        );
+    } else {
+        out.push_str("int rattle_main(void) {\n");
+        out.push_str(&m.init);
+        out.push_str("return f0();\n}\n");
+    }
     fs::write("program.c", out.as_bytes()).unwrap();
 }
 

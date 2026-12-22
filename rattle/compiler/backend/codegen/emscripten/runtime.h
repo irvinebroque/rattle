@@ -1,5 +1,13 @@
 // The verdict uses the Linux x86-64 data layout. Keep eight-byte pointer
 // slots, narrowing only addresses that refer to this Wasm instance.
+#ifdef RATTLE_LIBRARY
+#include <stdint.h>
+#include <stddef.h>
+#define memcpy __builtin_memcpy
+#define memmove __builtin_memmove
+#define memset __builtin_memset
+static _Noreturn void rattle_abort(int kind) { __builtin_trap(); }
+#else
 #include <emscripten.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -12,6 +20,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 #define F32(x) __builtin_bit_cast(float, (uint32_t)(x))
 #define BITS32(x) __builtin_bit_cast(uint32_t, (float)(x))
@@ -22,6 +31,7 @@
 #define GET(T, p, offset) ({ T tmp; memcpy(&tmp, P(p)+(offset), sizeof(T)); tmp; })
 #define PUT(T, p, offset, x) do { T tmp = (x); memcpy(P(p)+(offset), &tmp, sizeof(T)); } while (0)
 
+#ifndef RATTLE_LIBRARY
 static uint64_t map_pages(uint64_t bytes) {
     if (bytes == 0 || bytes > SIZE_MAX) return 0;
     void *p = NULL;
@@ -222,6 +232,7 @@ static int64_t sys_open(uint64_t path, uint64_t flags, uint64_t mode, uint64_t l
     const uint32_t cwd = (uint32_t)-100;
     return sys_openat(cwd, path, flags, mode, len);
 }
+#endif
 
 // A lossless Rattle f64-to-integer cast excludes negative zero and values
 // beyond the consecutive integers. Check the interval before any C cast.

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { planCrates } from "./crates.mjs";
+import { compareDirect } from "./compare-direct.mjs";
 import { missing, runFiles } from "./platform.mjs";
 import { checkSocket } from "./socket.mjs";
 import { fingerprint, seed, snapshot } from "./fixture.mjs";
@@ -37,6 +38,7 @@ if (process.argv[2] === "execute") {
         const row = { program: `${suite}/${path}`, ...result };
         rows.push(row);
         console.log(row.program, row.result, row.detail || "");
+        if (row.direct) console.log("  direct:", row.direct.result, row.direct.detail || "");
       } finally {
         rmSync(cwd, { recursive: true, force: true });
       }
@@ -50,6 +52,12 @@ if (process.argv[2] === "execute") {
   const matched = new Set(rows.filter(row => row.result === "match").map(row => row.program));
   const regressions = required.filter(name => (!selected.size || selected.has(name)) && !matched.has(name));
   if (regressions.length) throw new Error(`Programs no longer matching Linux: ${regressions.join(", ")}`);
+  if (process.env.COMPARE_DIRECT === "1") {
+    const requiredDirect = ["programs/levels/claim", "programs/allowing/frugal"];
+    const failed = rows.filter(row => (requiredDirect.includes(row.program) && row.direct?.result !== "match")
+      || ["different", "runtime"].includes(row.direct?.result));
+    if (failed.length) throw new Error(`Direct Wasm regressions: ${failed.map(row => row.program).join(", ")}`);
+  }
   writeFileSync("/out/compatibility.json", JSON.stringify(rows, null, 2) + "\n");
   if (fixtures) writeFileSync("/out/suite/fixtures.json", JSON.stringify(fixtures, null, 2) + "\n");
 }
@@ -144,5 +152,7 @@ function probe(dir, cwd) {
   const matches = native.status === actual.status && sameOutput && fixtureMatches && sameFiles;
   const message = !fixtureMatches ? "fixture differs" : !sameOutput ? "output differs" : !sameFiles ? "files differ" :
     files.out ? `${files.out.length} B out` : `${actual.stdout.length} B stdout`;
-  return { bytes, result: matches ? "match" : "different", detail: `Linux ${native.status}, Wasm ${actual.status} · ${message}` };
+  const row = { bytes, result: matches ? "match" : "different", detail: `Linux ${native.status}, Wasm ${actual.status} · ${message}` };
+  if (matches && process.env.COMPARE_DIRECT === "1") row.direct = compareDirect(cwd, native, files);
+  return row;
 }

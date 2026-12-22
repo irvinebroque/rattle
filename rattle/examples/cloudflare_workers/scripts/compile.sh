@@ -24,12 +24,14 @@ prove() {
   # The pinned SDK has templates for binaries. Libraries share the source
   # and logic inputs, but export an interface and check their specs separately.
   case $step in
-    interface) template=bodies ;;
+    interface|mir) template=bodies ;;
     contracts) template=theorem ;;
   esac
   while IFS= read -r line; do
     case "$step:$line" in
-      interface:bodies|contracts:theorem) args+=("$step") ;;
+      interface:bodies|mir:bodies|contracts:theorem) args+=("$step") ;;
+      mir:@OUT@.rtb) args+=("$PWD/signatures") ;;
+      mir:--export-output|mir:@OUT@.rtg) continue ;;
       interface:@OUT@.rtb) args+=("$output.rti") ;;
       interface:--export-output) args+=(--codegen-output) ;;
       interface:@OUT@.rtg) args+=("$output.rtc") ;;
@@ -78,6 +80,56 @@ prove() {
   (cd "$sdk/toolchain/root" && "${runner[@]}" "$compiler" "${args[@]}" "${@:2}")
 }
 
+checked_mir() {
+  prove bodies
+  prove theorem
+  prove verdict --mir
+  mv program.verdict program.mir
+}
+
+ensure_emitter() {
+  if [[ ! -x /tmp/emit ]]; then
+    echo 'Building the unproved Wasm emitter' >&2
+    (source /project/scripts/emit.sh)
+  fi
+}
+
+if [[ $native == exports ]]; then
+  library=$1
+  generator=$2
+  native=$3
+  shift 3
+  bash /project/scripts/compile.sh library "$library"
+  ensure_emitter
+  name=$library
+  root=/project/.tools/crates/$name/src/lib.rt
+  mkdir -p "/tmp/$name/wrappers"
+  cd "/tmp/$name/wrappers"
+  output=$PWD/program
+  prove mir
+  "${runner[@]}" /tmp/emit wrappers "$name" "$native" "$@"
+  direct=("/tmp/$library/$library")
+  below=("${direct[@]}")
+  name=wasm_exports
+  program=$PWD
+  root=$PWD/main.rt
+  checked_mir
+  if [[ $generator != direct ]]; then
+    "${runner[@]}" /tmp/emit llvm "$@"
+    cp program.c "/out/$library.c"
+  fi
+  if [[ $generator != llvm ]]; then
+    "${runner[@]}" /tmp/emit direct "$@"
+    cp program.direct.wasm "/out/$library.direct.wasm"
+  fi
+  if [[ $native == 1 ]]; then
+    prove verdict
+    cp program.verdict "/out/$library.native"
+  fi
+  cp program.mir "/out/$library.mir"
+  exit 0
+fi
+
 for name in "$@"; do
   program=${MATRIX_CRATE:-/project/.tools/crates/$name}
   if [[ -z ${MATRIX_CRATE:-} ]]; then
@@ -97,14 +149,8 @@ for name in "$@"; do
   fi
   root=$program/src/main.rt
   if [[ ! -f $root ]]; then root=$program/src/main.rs; fi
-  prove bodies
-  prove theorem
-  prove verdict --mir
-  mv program.verdict program.mir
-  if [[ ! -x /tmp/emit ]]; then
-    echo 'Building the unproved Wasm emitter' >&2
-    (source /project/scripts/emit.sh)
-  fi
+  checked_mir
+  ensure_emitter
   "${runner[@]}" /tmp/emit
   if [[ -n ${MATRIX_CRATE:-} ]]; then
     bash /rattle/compiler/backend/codegen/emscripten/standalone.sh program 67108864

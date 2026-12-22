@@ -1,0 +1,58 @@
+pub fn add(left: u32, right: u32) -> u32 {
+    left.wrapping_add(right)
+}
+
+pub fn gcd(mut left: u32, mut right: u32) -> u32 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
+pub fn fib(mut count: u32) -> u32 {
+    let mut current = 0u32;
+    let mut next = 1u32;
+    while count != 0 {
+        let sum = add(current, next);
+        current = next;
+        next = sum;
+        count -= 1;
+    }
+    current
+}
+
+pub fn lesser(left: i32, right: i32) -> i32 {
+    if left < right { left } else { right }
+}
+
+pub fn mul64(left: u64, right: u64) -> u64 {
+    left.wrapping_mul(right)
+}
+
+pub fn offset(value: i64) -> i64 {
+    value.wrapping_add(-1234567890123)
+}
+
+pub fn maximum() -> u32 {
+    hidden()
+}
+
+fn hidden() -> u32 {
+    4294967295
+}
+
+pub fn quotient(value: u32, divisor: u32) -> u32
+    requires { 0 < divisor }
+{
+    value / divisor
+}
+
+pub fn flag(value: bool) -> bool {
+    !value
+}
+
+pub fn saturate(value: u32) -> u32 {
+    value.saturating_add(1)
+}

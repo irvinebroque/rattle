@@ -5,6 +5,8 @@
 > [Try the live Rattle TCP server](https://rattle-wasm-echo.roundtrip.workers.dev/) or run `nc rattle.roundtrip.cloud 7000` and type `PING`, then `GET`. The file is public. The [server](rattle/examples/cloudflare_workers/server/README.md) runs in a SQLite Durable Object and uses this fork’s [independent Emscripten backend](rattle/compiler/backend/codegen/emscripten).
 >
 > [Try eight programs on Cloudflare Workers](https://rattle-wasm-echo.roundtrip.workers.dev/#scene), [check compatibility](https://rattle-wasm-echo.roundtrip.workers.dev/#compatibility), or [build your own](rattle/examples/cloudflare_workers/README.md) with `bin/rattle build --target wasm32` or `--target wasm32-unknown-emscripten`.
+>
+> To call Rattle from JavaScript without a host runtime, [export checked functions](rattle/examples/cloudflare_workers/README.md#export-functions-without-a-host-runtime) with `--target wasm32-unknown-unknown`.
 
 Research preview. Not maintained and not accepting contributions.
 

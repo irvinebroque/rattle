@@ -15,6 +15,7 @@ cd "$sources"
   std_lemmas=lemmas/std/src/lib.rt,core,std \
   goal_lemmas=lemmas/goals/src/lib.rt,core,std,std_lemmas \
   limits=limits/src/lib.rt,core,std,goal_lemmas \
+  file_header=cli/header/src/lib.rt,core,std,goal_lemmas \
   base=base/src/lib.rt,core,std,limits,goal_lemmas,std_lemmas \
   stack=base/stack/src/lib.rt,core,std,limits,goal_lemmas \
   pool=pool/src/lib.rt,core,std,limits,goal_lemmas \
@@ -22,4 +23,4 @@ cd "$sources"
   object=backend/object/src/lib.rt,core,std,limits,base,encoding,pool,goal_lemmas,std_lemmas \
   mir=mir/src/lib.rt,core,std,limits,base,stack,encoding,goal_lemmas,std_lemmas \
   layout=backend/abi/layout/src/lib.rt,core,std,limits,base,stack,mir,goal_lemmas,std_lemmas \
-  emit=backend/codegen/emscripten/main.rs,core,std,base,limits,encoding,mir,object,layout
+  emit=backend/codegen/emscripten/main.rs,core,std,base,limits,encoding,mir,object,layout,file_header

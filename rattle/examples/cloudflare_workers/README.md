@@ -50,6 +50,53 @@ console.log(new TextDecoder().decode(result.output)); // first
 
 Use Bash, curl, shasum, zstd, tar, an active Emscripten 7.0.5 SDK, and Docker with Linux amd64 support. Give Docker at least 6 GiB of memory and allow at least 6 GiB of free disk space for the Rattle compiler, library proofs and temporary build files.
 
+## Export functions without a host runtime
+
+To call individual functions instead of running a program, select public functions from a single library (`src/lib.rt` with optional `specs/` and `proofs/`) or a standalone `.rt` file. From the repository root:
+
+```sh
+bin/rattle build --target wasm32-unknown-unknown --export gcd --export fib \
+  --out-dir dist rattle/examples/cloudflare_workers/programs/math
+```
+
+In a Worker, import the compiled module and instantiate it once. There is no `_start`, JavaScript glue, or import object to supply.
+
+```js
+import math from './dist/math.wasm';
+
+const { gcd, fib } = new WebAssembly.Instance(math).exports;
+export default {
+  fetch() {
+    return Response.json({ gcd: gcd(48, 18) >>> 0, fib: fib(10) >>> 0 });
+  },
+};
+```
+
+The result is `{"gcd":6,"fib":55}`. Each export must be a non-generic top-level function with zero or more integer arguments and one integer result. Use JavaScript `Number` for `i32`/`u32` and `BigInt` for `i64`/`u64`. Wasm returns signed values; use `>>> 0` for `u32` and `BigInt.asUintN(64, value)` for `u64`.
+
+The driver generates a Rattle caller in a separate crate, then checks it together with the library using `bodies`, `theorem`, and `verdict --mir`. The caller assumes nothing about its arguments. For example, exporting [quotient](programs/math/src/lib.rt) fails because JavaScript could pass a zero divisor. Export a function that handles zero first. Only the selected wrappers and their reachable code are lowered. The proofs cover the checked MIR, **not** either Wasm lowering.
+
+Both backends use Docker and the pinned Rattle compiler, plus Node.js 24 to validate the module’s imports and exports. Each writes `dist/math.mir` and `dist/math.wasm`:
+
+- `--backend llvm` (default) uses the existing C emitter, Clang and `wasm-ld` without libc. Activate the Emscripten SDK or set `RATTLE_CLANG` to a Wasm-capable Clang with `wasm-ld` available. This module also exports linear memory, capped by `--memory-mib`.
+- `--backend direct` emits Wasm directly from the same checked MIR, without LLVM or linear memory. It supports a subset of integer operations, calls, conditionals and loops. Unsupported operations fail the build rather than falling back to LLVM.
+- `--backend both` writes the LLVM module and a second `dist/math.direct.wasm`. Add `--native` for a Linux x86-64 reference executable: `dist/math.native gcd 48 18 fib 10` prints `6` and `55` on separate lines.
+
+### Compare the backends
+
+Run `npm run exports` in `rattle/examples/cloudflare_workers`. It checks four rejection cases and compares 549 calls across seven exports with the native Linux verdict, including signed and unsigned boundaries. This is a separate test from the upstream program matrix, which exercises process entry points and host calls.
+
+One local run on Apple Silicon (Node.js 24.22.0, Clang 23.1.3) produced 369 bytes with LLVM and 534 bytes with direct emission. The median time for 100,000 iterations calling `add`, `gcd` and `fib` was 5.97 ms and 6.11 ms respectively (three warm-ups, nine measured trials). Both matched Linux. This small workload favors LLVM on size but does not establish a general speed difference. CI checks correctness, not timing thresholds.
+
+On Linux x86-64 with the Emscripten SDK active, run the same upstream comparison as CI from the repository root:
+
+```sh
+bin/rattle matrix --compare-direct --out-dir results \
+  programs/levels/claim programs/allowing/frugal programs/allowing/marked programs/importing
+```
+
+`results/compatibility-probe.json` keeps the normal LLVM result and adds a `direct` result for each LLVM match. Programs with observable output or files are excluded from the direct comparison. For the rest, the probe emits `_start` from the same checked MIR and compares the returned exit code with Linux. `claim` and `frugal` must match; `marked` and `importing` currently exercise unsupported shift and constant expressions. A mismatch or runtime failure fails the probe. Omit the program names to probe the entire suite without replacing the committed baseline.
+
 ## Use the Emscripten runtime
 
 `wasm32-unknown-emscripten` links Rattle's program directly with Emscripten libc. It produces a matching `<name>.mjs` factory and `<name>.wasm` with JSPI support. See the [TCP Worker](server/worker.ts) for instantiation and the [server guide](server/README.md) for the runtime's supported operations.

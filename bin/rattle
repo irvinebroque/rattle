@@ -2,33 +2,56 @@
 set -euo pipefail
 usage() {
   echo 'Usage: rattle build --target wasm32|wasm32-unknown-emscripten [--native] [--memory-mib N] [--out-dir DIR] CRATE_OR_FILE ...'
+  echo '       rattle build --target wasm32-unknown-unknown --export NAME [--export NAME ...] [--backend llvm|direct|both] [--native] [--memory-mib N] [--out-dir DIR] LIBRARY_OR_FILE'
+  echo 'The library target exports public integer functions from src/lib.rt without host imports. Default backend: llvm.'
   echo 'The Emscripten target links the checked guest with libc, producing NAME.mjs and NAME.wasm.'
   echo 'Pass a crate with src/main.rt and optional specs/ and proofs/, or a standalone .rt file.'
   echo 'Use rattle matrix to compare the upstream program suites with Linux.'
   echo 'Use rattle matrix --worker-fixtures to also build the Workers replay suite.'
+  echo 'Use rattle matrix --compare-direct to probe direct codegen on matching programs without observable I/O.'
   echo 'Use rattle matrix --out-dir DIR SUITE/PROGRAM ... for a separate compatibility-probe.json.'
 }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
 matrix=0
 fixtures=0
+compare_direct=0
 runtime=${3:-}
 if [[ ${1:-} == matrix ]]; then matrix=1; shift
-elif [[ ${1:-} == build && ${2:-} == --target && ( $runtime == wasm32 || $runtime == wasm32-unknown-emscripten ) ]]; then shift 3
+elif [[ ${1:-} == build && ${2:-} == --target && ( $runtime == wasm32 || $runtime == wasm32-unknown-emscripten || $runtime == wasm32-unknown-unknown ) ]]; then shift 3
 else usage >&2; exit 2; fi
 native=0
+exports=()
+generator=
+entry=main.rt
 memory=0
 out=$PWD
 while [[ $# -gt 0 ]]; do
   case $1 in
     --native) native=1; shift ;;
+    --export)
+      symbol=${2:?Missing export name}
+      if [[ ! $symbol =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ || $symbol == main || $symbol == _start || $symbol == memory || " ${exports[*]:-} " == *" $symbol "* ]]; then
+        echo "Invalid, reserved or repeated Wasm export: $symbol" >&2
+        exit 2
+      fi
+      exports+=("$symbol"); shift 2 ;;
+    --backend) generator=${2:?Missing backend}; shift 2 ;;
     --worker-fixtures) fixtures=1; shift ;;
+    --compare-direct) compare_direct=1; shift ;;
     --memory-mib) memory=${2:?Missing memory limit}; shift 2 ;;
     --out-dir) out=${2:?Missing output directory}; shift 2 ;;
     -*) usage >&2; exit 2 ;;
     *) break ;;
   esac
 done
+if [[ $matrix == 0 && $runtime == wasm32-unknown-unknown ]]; then
+  if [[ $# != 1 || -z ${exports[0]:-} ]]; then usage >&2; exit 2; fi
+  generator=${generator:-llvm}
+  case $generator in llvm|direct|both) ;; *) usage >&2; exit 2 ;; esac
+  entry=lib.rt
+elif [[ -n ${exports[0]:-} || -n $generator ]]; then usage >&2; exit 2; fi
 if [[ $fixtures == 1 && ( $matrix != 1 || $# != 0 ) ]]; then usage >&2; exit 2; fi
+if [[ $compare_direct == 1 && $matrix != 1 ]]; then usage >&2; exit 2; fi
 if [[ $# -eq 0 && $matrix == 0 ]]; then usage >&2; exit 2; fi
 rattle=$(cd "$(dirname "$0")/../rattle" && pwd)
 worker=$rattle/examples/cloudflare_workers
@@ -51,13 +74,13 @@ for input in "$@"; do
   fi
   if [[ -f $input && $input == *.rt ]]; then
     name=$(basename "$input" .rt | tr - _)
-    if [[ $input == */src/main.rt ]]; then input=${input%/src/main.rt}; fi
-  elif [[ ! -f $input/src/main.rt ]]; then
-    echo "No Rattle entry point at $input. Supply a .rt file or a crate with src/main.rt." >&2
+    if [[ $input == */src/"$entry" ]]; then input=${input%/src/"$entry"}; fi
+  elif [[ ! -f $input/src/$entry ]]; then
+    echo "No Rattle entry point at $input. Supply a .rt file or a crate with src/$entry." >&2
     exit 2
   fi
   if [[ -d $input ]]; then name=$(basename "$(cd "$input" && pwd)" | tr - _); fi
-  if [[ ! $name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ || -d $stage/crates/$name ]]; then
+  if [[ ! $name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ || -d $stage/crates/$name || ( -n $generator && $name == wasm_exports ) ]]; then
     echo "Invalid or repeated crate name: $name. Use distinct Rattle identifiers." >&2
     exit 2
   fi
@@ -69,17 +92,17 @@ for input in "$@"; do
     done
   else
     mkdir "$target/src"
-    cp "$input" "$target/src/main.rt"
+    cp "$input" "$target/src/$entry"
   fi
   names+=("$name")
 done
 cd "$worker"
 
 backend=$rattle/compiler/backend/codegen/emscripten
-if ! command -v emcc >/dev/null && [[ -f .tools/emsdk/emsdk_env.sh ]]; then
+if [[ $generator != direct ]] && ! command -v emcc >/dev/null && [[ -f .tools/emsdk/emsdk_env.sh ]]; then
   EMSDK_QUIET=1 source .tools/emsdk/emsdk_env.sh
 fi
-if ! command -v emcc >/dev/null; then
+if [[ -z $generator ]] && ! command -v emcc >/dev/null; then
   echo "Activate Emscripten 7.0.5 (source /path/to/emsdk/emsdk_env.sh)." >&2
   exit 1
 fi
@@ -112,25 +135,40 @@ zstd -dc .tools/compiler.tar.zst | tar -xf - -C "$stage/sdk" --strip-components=
   rattle-x86_64-linux/{bin/rattle,lib,toolchain}
 
 if [[ $matrix == 1 ]]; then
-  bash scripts/container.sh "$stage" -c 'export WORKER_FIXTURES=$1; shift; node /project/scripts/matrix.mjs "$@"' matrix "$fixtures" "$@"
+  bash scripts/container.sh "$stage" -c 'export WORKER_FIXTURES=$1 COMPARE_DIRECT=$2; shift 2; node /project/scripts/matrix.mjs "$@"' matrix "$fixtures" "$compare_direct" "$@"
   if [[ $fixtures == 1 ]]; then
     mkdir -p "$out/suite"
     cp "$stage/out/suite/"* "$out/suite/"
     mv "$stage/out/compatibility.json" "$out/compatibility.json"
     exit 0
   fi
-  if [[ $# == 0 ]]; then mv "$stage/out/compatibility.json" build/
+  if [[ $# == 0 && $compare_direct == 0 ]]; then mv "$stage/out/compatibility.json" build/
   else mv "$stage/out/compatibility.json" "$out/compatibility-probe.json"; fi
   exit 0
 fi
-bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"
-for name in "${names[@]}"; do
-  if [[ $runtime == wasm32-unknown-emscripten ]]; then
-    bash "$backend/link.sh" "$stage/out/$name" "$max_bytes"
-  else
-    bash "$backend/standalone.sh" "$stage/out/$name" "$max_bytes"
+if [[ -n $generator ]]; then
+  name=${names[0]}
+  base=$stage/out/$name
+  bash scripts/container.sh "$stage" /project/scripts/compile.sh exports "$name" "$generator" "$native" "${exports[@]}"
+  if [[ $generator != direct ]]; then bash "$backend/library.sh" "$base" "$max_bytes"; fi
+  if [[ $generator == direct ]]; then mv "$base.direct.wasm" "$base.wasm"; fi
+  node scripts/check-exports.mjs "$base.wasm" "${exports[@]}"
+  if [[ $generator == both ]]; then
+    node scripts/check-exports.mjs "$base.direct.wasm" "${exports[@]}"
+    chmod 644 "$base.direct.wasm"
+    mv "$base.direct.wasm" "$out/"
+    shasum -a 256 "$out/$name.direct.wasm"
   fi
-done
+else
+  bash scripts/container.sh "$stage" /project/scripts/compile.sh "$native" "${names[@]}"
+  for name in "${names[@]}"; do
+    if [[ $runtime == wasm32-unknown-emscripten ]]; then
+      bash "$backend/link.sh" "$stage/out/$name" "$max_bytes"
+    else
+      bash "$backend/standalone.sh" "$stage/out/$name" "$max_bytes"
+    fi
+  done
+fi
 for name in "${names[@]}"; do
   chmod 644 "$stage/out/$name.wasm"
   if [[ $runtime == wasm32-unknown-emscripten ]]; then mv "$stage/out/$name.mjs" "$out/"; fi

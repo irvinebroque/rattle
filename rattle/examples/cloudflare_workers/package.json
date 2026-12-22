@@ -8,6 +8,7 @@
     "browser": "node test/browser.mjs",
     "bench": "node scripts/benchmark.mjs",
     "abi": "node scripts/abi.mjs",
+    "exports": "node scripts/exports.mjs",
     "emscripten": "bash scripts/emscripten.sh",
     "matrix": "../../../bin/rattle matrix",
     "stress": "RATTLE_GIB=1 node --test test/streams.test.mjs",
